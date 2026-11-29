@@ -1743,9 +1743,21 @@ const ElsterIndex ElsterTable[] =
   { "TEST_OBJEKT_57"                              , 0x067a, 0               , false, false },
   { "TEST_OBJEKT_58"                              , 0x067b, 0               , false, false },
   { "TEST_OBJEKT_59"                              , 0x067c, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "STANDBY_PUMPENLEISTUNG"                      , 0x067d, 0               , false, true  }, // WPL9: metadata below
+#else
   { "STANDBY_PUMPENLEISTUNG"                      , 0x067d, 0               , false, false },
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+  { "SOLLSPREIZUNG"                               , 0x067e, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "SOLLSPREIZUNG"                               , 0x067e, et_dec_val      , false, false },
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+  { "MAXIMALE_PUMPENLEISTUNG"                     , 0x067f, 0               , false, true  }, // WPL9: metadata below
+#else
   { "MAXIMALE_PUMPENLEISTUNG"                     , 0x067f, 0               , false, false },
+#endif
   { "TEST_OBJEKT_63"                              , 0x0680, 0               , false, false },
   { "TEST_OBJEKT_64"                              , 0x0681, 0               , false, false },
   { "TEST_OBJEKT_65"                              , 0x0682, 0               , false, false },
@@ -1901,12 +1913,24 @@ const ElsterIndex ElsterTable[] =
   { "KUEHLEN_TEMPERATURVORGABE_10V"               , 0x0718, et_dec_val      , false, false },
   { "FUNKTION_X1_16"                              , 0x0719, 0               , false, false },
   { "PUMPE_X1_16"                                 , 0x071a, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "LEISTUNG_PWM_X1_16"                          , 0x071b, 0               , false, true  }, // WPL9: metadata below
+#else
   { "LEISTUNG_PWM_X1_16"                          , 0x071b, 0               , false, false },
+#endif
   { "VERDICHTER_STARTS_K"                         , 0x071c, 0               , false, false }, // WPC7/TTF07c; was TEST_OBJEKT_219 — ported, unverified
   { "VERDICHTER_STARTS"                           , 0x071d, 0               , false, true  }, // WPC7/TTF07c; was TEST_OBJEKT_220 — ported, unverified
   { "PUMPE_X1_17"                                 , 0x071e, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "LEISTUNG_PWM_X1_17"                          , 0x071f, 0               , false, true  }, // WPL9: metadata below
+#else
   { "LEISTUNG_PWM_X1_17"                          , 0x071f, 0               , false, false },
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+  { "LEISTUNG_VOLT_X1_17"                         , 0x0720, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "LEISTUNG_VOLT_X1_17"                         , 0x0720, et_dec_val      , false, false },
+#endif
   { "TEST_OBJEKT_224"                             , 0x0721, 0               , false, false },
   { "TEST_OBJEKT_225"                             , 0x0722, 0               , false, false },
   { "TEST_OBJEKT_226"                             , 0x0723, 0               , false, false },
@@ -4438,6 +4462,12 @@ const ElsterMeta ElsterMetaTable[] =
 // WPL9 (bus scan 2026-11-29): metadata for rows above that only this model announces
 #if defined(HA_WPL9_IWS_SCALING)
   { 0x4f47, "VOLUMENSTROM_4F47", "Volumenstrom Heizkreis", "sensor", "volume_flow_rate", "L/min", "measurement", "mdi:water-pump", NULL, NULL },
+  { 0x067d, "STANDBY_PUMPENLEISTUNG", "Pumpenleistung Standby", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
+  { 0x067e, "SOLLSPREIZUNG", "Sollspreizung", "sensor", "", "K", "measurement", "mdi:arrow-expand-vertical", NULL, NULL },
+  { 0x067f, "MAXIMALE_PUMPENLEISTUNG", "Pumpenleistung maximal", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
+  { 0x071b, "LEISTUNG_PWM_X1_16", "Pumpe X1.16 PWM", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
+  { 0x071f, "LEISTUNG_PWM_X1_17", "Pumpe X1.17 PWM", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
+  { 0x0720, "LEISTUNG_VOLT_X1_17", "Pumpe X1.17 Steuerspannung", "sensor", "voltage", "V", "measurement", "mdi:sine-wave", NULL, NULL },
 #endif
 // WPL-A 07: metadata rows for the rows above whose type was corrected (display checked 2026-11-20/22)
 #if defined(HA_CONTROLLER_WPLA)

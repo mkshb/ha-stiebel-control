@@ -67,6 +67,17 @@ extern const SignalRequest signalRequests[] = {
     {"RAUMSOLLTEMP_NACHT",         FREQ_30S,   cm_manager},
     {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_manager},
     {"KESSELSOLLTEMP",             FREQ_30S,   cm_manager},  // Existing MANAGER entity stopped changing after the profile update.
+    // Circulation pump outputs and settings; real values on the MANAGER bus scan
+    // 2026-11-29 (PWM 50 %, 2.0 V, standby 45 %, max 100 %, spread 4.0 K).
+    // Whether PWM/voltage follow the live pump speed is still to be observed.
+    {"LEISTUNG_PWM_X1_16",         FREQ_1MIN,  cm_manager},  // 0x071b %
+    {"LEISTUNG_PWM_X1_17",         FREQ_1MIN,  cm_manager},  // 0x071f %
+    {"LEISTUNG_VOLT_X1_17",        FREQ_1MIN,  cm_manager},  // 0x0720 V
+    {"PUMPE_X1_16",                FREQ_1MIN,  cm_manager},  // 0x071a
+    {"PUMPE_X1_17",                FREQ_1MIN,  cm_manager},  // 0x071e
+    {"SOLLSPREIZUNG",              FREQ_60MIN, cm_manager},  // 0x067e K
+    {"STANDBY_PUMPENLEISTUNG",     FREQ_60MIN, cm_manager},  // 0x067d %
+    {"MAXIMALE_PUMPENLEISTUNG",    FREQ_60MIN, cm_manager},  // 0x067f %
     // Restore the previously used MANAGER return-temperature source.
     // KESSEL returned fresh -255; valid MANAGER feedback was confirmed live.
     {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_manager},
