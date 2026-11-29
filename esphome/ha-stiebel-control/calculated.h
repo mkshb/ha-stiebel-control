@@ -416,8 +416,8 @@ void publishDeltaTRunning()
 
 // Compressor starts and runtime per day (#49). An off phase shorter than
 // COMPRESSOR_MIN_OFF_MS does not end a run, so a short gap is not a new start.
-// The day is the heat pump's own date (TAG); the counts live in RAM and start
-// from 0 after an ESP reboot.
+// The day is the heat pump's own date (TAG/MONAT). The counts are kept in NVS
+// and restored after an ESP reboot on the same day (see restoreCompressorStats).
 static constexpr uint32_t COMPRESSOR_MIN_OFF_MS = 120000UL;
 struct CompressorDayStats {
     int day = -1;
@@ -447,6 +447,55 @@ inline void updateCompressorStats(CompressorDayStats& s, bool on, uint32_t now, 
     s.lastSampleOn = on;
     s.lastSampleMs = now;
     s.haveSample = true;
+}
+
+// NVS record of the day stats. Saved on every start/stop, on a day change and
+// every 10 min of runtime, i.e. a few dozen flash writes per day.
+struct CompressorDayRecord {
+    uint32_t magic;
+    int32_t day, month;
+    uint32_t starts, runtimeMs;
+    uint8_t running;
+};
+static constexpr uint32_t COMPRESSOR_DAY_MAGIC = 0x43535444u;   // "CSTD"
+static constexpr uint32_t COMPRESSOR_SAVE_RUNTIME_MS = 600000UL;
+static constexpr uint32_t COMPRESSOR_RESTORE_WAIT_MS = 600000UL;   // give up waiting for the date
+static ESPPreferenceObject compressorDayPref;
+static CompressorDayRecord compressorDaySaved = {};
+static bool compressorDayLoaded = false;    // NVS record read (or none)
+static bool compressorRestoreDone = false;  // restore decided once the date is known
+
+inline void initCompressorStatsPrefs() {
+    compressorDayPref = global_preferences->make_preference<CompressorDayRecord>(COMPRESSOR_DAY_MAGIC, true);
+    CompressorDayRecord r;
+    if (compressorDayPref.load(&r) && r.magic == COMPRESSOR_DAY_MAGIC) compressorDaySaved = r;
+    compressorDayLoaded = true;
+}
+
+// Before the first sample after boot: take over the saved counts when the record
+// belongs to today. A run that was going on at the reboot continues (no extra
+// start). Returns false while the date is still unknown, then the stats wait.
+inline bool restoreCompressorStats(CompressorDayStats& s, const CompressorDayRecord& rec,
+                                   int day, int month, uint32_t now) {
+    if (day <= 0 || month <= 0) return now >= COMPRESSOR_RESTORE_WAIT_MS;
+    if (rec.magic == COMPRESSOR_DAY_MAGIC && rec.day == day && rec.month == month) {
+        s.day = day;
+        s.starts = rec.starts;
+        s.runtimeMs = rec.runtimeMs;
+        s.running = rec.running != 0;
+    }
+    return true;
+}
+
+inline void saveCompressorStats(const CompressorDayStats& s, int month) {
+    if (s.day <= 0 || month <= 0) return;
+    CompressorDayRecord& r = compressorDaySaved;
+    const bool changed = r.magic != COMPRESSOR_DAY_MAGIC || r.day != s.day || r.month != month ||
+                         r.starts != s.starts || (r.running != 0) != s.running ||
+                         s.runtimeMs - r.runtimeMs >= COMPRESSOR_SAVE_RUNTIME_MS || s.runtimeMs < r.runtimeMs;
+    if (!changed) return;
+    r = {COMPRESSOR_DAY_MAGIC, s.day, month, s.starts, s.runtimeMs, static_cast<uint8_t>(s.running ? 1 : 0)};
+    compressorDayPref.save(&r);
 }
 
 inline void publishCompressorStats() {
@@ -488,7 +537,14 @@ void publishCompressorActive()
     publishCalculatedState(stateTopic, state);
     // Note: Delta T running is published separately by scheduler
 
+    if (!compressorRestoreDone) {
+        if (!compressorDayLoaded) initCompressorStatsPrefs();
+        if (!restoreCompressorStats(compressorStats, compressorDaySaved, lastTag, lastMonat, millis()))
+            return;   // wait for the heat pump's date before counting
+        compressorRestoreDone = true;
+    }
     updateCompressorStats(compressorStats, isActive, millis(), lastTag);
+    saveCompressorStats(compressorStats, lastMonat);
     publishCompressorStats();
 }
 

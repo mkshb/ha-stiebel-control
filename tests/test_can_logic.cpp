@@ -361,7 +361,7 @@ TEST_CASE("updateCOPCalculations: cop_ww value = (3+1)/2 = 2.00", "[can]") {
 
     for (auto& m : mqtt_client_instance().messages)
         if (m.topic.find("cop_ww") != std::string::npos)
-            CHECK(m.payload == (kModel.wpmDisplayCounters ? "unknown" : "2.00"));
+            CHECK((!kModel.wpmDisplayCounters && m.payload == "2.00"));   // WPM: not published
 }
 TEST_CASE("updateCOPCalculations: cop_ww includes SUM_KWH remainder (WPL13E)", "[can]") {
     mqtt_client_instance().clear();
@@ -376,8 +376,8 @@ TEST_CASE("updateCOPCalculations: cop_ww includes SUM_KWH remainder (WPL13E)", "
     updateCOPCalculations();
     bool found = false;
     for (auto& m : mqtt_client_instance().messages)
-        if (m.topic.find("cop_ww") != std::string::npos) { CHECK(m.payload == (kModel.wpmDisplayCounters ? "unknown" : "3.03")); found = true; }  // 42.629/14.075
-    CHECK(found);
+        if (m.topic.find("cop_ww/state") != std::string::npos) { CHECK(m.payload == "3.03"); found = true; }  // 42.629/14.075
+    CHECK(found != kModel.wpmDisplayCounters);   // WPM: not computable, not published
     for (const char* k : {"WAERMEERTRAG_WW_SUM_KWH", "EL_AUFNAHMELEISTUNG_WW_SUM_KWH",
                           "WAERMEERTRAG_HEIZ_SUM_KWH", "EL_AUFNAHMELEISTUNG_HEIZ_SUM_KWH"})
         copEnergyValues.erase(k);
@@ -391,9 +391,7 @@ TEST_CASE("updateCOPCalculations: waits for all SUM_KWH remainders", "[can]") {
     storeCOPEnergyValue("EL_AUFNAHMELEISTUNG_WW_SUM_KWH", "75");   // only 1 of 4
     updateCOPCalculations();
     for (auto& m : mqtt_client_instance().messages) {
-        if (kModel.wpmDisplayCounters) {
-            if (m.topic == "heatingpump/calculated/cop_ww/state") CHECK(m.payload == "unknown");
-        } else CHECK(m.topic.find("cop_ww/state") == std::string::npos);
+        CHECK(m.topic.find("cop_ww/state") == std::string::npos);
     }
     copEnergyValues.erase("EL_AUFNAHMELEISTUNG_WW_SUM_KWH");
 }
@@ -406,9 +404,7 @@ TEST_CASE("updateCOPCalculations: skips cop_ww when el divisor is 0", "[can]") {
     updateCOPCalculations();
 
     for (auto& m : mqtt_client_instance().messages) {
-        if (kModel.wpmDisplayCounters) {
-            if (m.topic == "heatingpump/calculated/cop_ww/state") CHECK(m.payload == "unknown");
-        } else CHECK(m.topic.find("cop_ww") == std::string::npos);
+        CHECK(m.topic.find(kModel.wpmDisplayCounters ? "cop_ww/state" : "cop_ww") == std::string::npos);
     }
 }
 TEST_CASE("updateCOPCalculations: publishes cop_heiz when all Heiz values present", "[can]") {
@@ -421,8 +417,8 @@ TEST_CASE("updateCOPCalculations: publishes cop_heiz when all Heiz values presen
 
     bool found = false;
     for (auto& m : mqtt_client_instance().messages)
-        if (m.topic.find("cop_heiz") != std::string::npos) { found = true; break; }
-    CHECK(found);
+        if (m.topic.find("cop_heiz/state") != std::string::npos) { found = true; break; }
+    CHECK(found != kModel.wpmDisplayCounters);   // WPM needs current-boot TAG parts too: not published
 }
 TEST_CASE("updateCOPCalculations: publishes cop_gesamt when all values present", "[can]") {
     mqtt_client_instance().clear();
@@ -437,8 +433,8 @@ TEST_CASE("updateCOPCalculations: publishes cop_gesamt when all values present",
 
     bool found = false;
     for (auto& m : mqtt_client_instance().messages)
-        if (m.topic.find("cop_gesamt") != std::string::npos) { found = true; break; }
-    CHECK(found);
+        if (m.topic.find("cop_gesamt/state") != std::string::npos) { found = true; break; }
+    CHECK(found != kModel.wpmDisplayCounters);   // WPM needs current-boot TAG parts too: not published
 }
 
 // ============================================================================
@@ -1193,7 +1189,8 @@ TEST_CASE("compressor stats: reset at the heat pump's day change", "[calc][compr
 TEST_CASE("compressor stats are published with the compressor state", "[calc][compressor]") {
     resetDiscoveryState();
     compressorStats = CompressorDayStats{};
-    lastTag = 7;
+    compressorDaySaved = {}; compressorDayLoaded = true; compressorRestoreDone = false;
+    lastTag = 7; lastMonat = 11;
     lastVerdichterValue = 50.0f;
     fake_millis() = 1000;
     publishCompressorActive();
@@ -1201,8 +1198,69 @@ TEST_CASE("compressor stats are published with the compressor state", "[calc][co
     CHECK(mqttFindPayload("calculated/verdichter_laufzeit_heute/state") == "0.0");
     CHECK(mqttFindPayload("calculated/verdichter_laufzeit_mittel/state") == "0.0");
     compressorStats = CompressorDayStats{};
-    lastTag = -1;
+    compressorDaySaved = {}; compressorRestoreDone = false;
+    lastTag = -1; lastMonat = -1;
     fake_millis() = 0;
+}
+
+TEST_CASE("compressor stats: restored after a reboot on the same day, a running run continues", "[calc][compressor][nvs]") {
+    CompressorDayRecord rec{COMPRESSOR_DAY_MAGIC, 29, 11, 2, 1830000u, 1};
+    CompressorDayStats s; uint32_t t = 1000;
+    CHECK_FALSE(restoreCompressorStats(s, rec, -1, -1, t));   // date not known yet: wait
+    REQUIRE(restoreCompressorStats(s, rec, 29, 11, t));
+    CHECK(s.starts == 2);
+    CHECK(s.runtimeMs == 1830000u);
+    feedCompressor(s, t, true, 3, 29);    // still running after the reboot: no extra start
+    CHECK(s.starts == 2);
+    CHECK(s.runtimeMs == 1830000u + 2 * 30000u);
+    feedCompressor(s, t, false, 6, 29);
+    feedCompressor(s, t, true, 2, 29);
+    CHECK(s.starts == 3);
+}
+
+TEST_CASE("compressor stats: a record of another day is not restored", "[calc][compressor][nvs]") {
+    CompressorDayRecord rec{COMPRESSOR_DAY_MAGIC, 28, 11, 9, 7200000u, 1};
+    CompressorDayStats s; uint32_t t = 1000;
+    REQUIRE(restoreCompressorStats(s, rec, 29, 11, t));
+    CHECK(s.starts == 0);
+    CHECK(s.runtimeMs == 0);
+    CompressorDayRecord sameDayOtherMonth{COMPRESSOR_DAY_MAGIC, 29, 10, 9, 7200000u, 0};
+    REQUIRE(restoreCompressorStats(s, sameDayOtherMonth, 29, 11, t));
+    CHECK(s.starts == 0);
+    CompressorDayStats w;
+    CHECK_FALSE(restoreCompressorStats(w, rec, -1, -1, COMPRESSOR_RESTORE_WAIT_MS - 1));
+    CHECK(restoreCompressorStats(w, rec, -1, -1, COMPRESSOR_RESTORE_WAIT_MS));   // no date: give up waiting
+    CHECK(w.starts == 0);
+}
+
+TEST_CASE("compressor stats: saved to NVS and loaded again", "[calc][compressor][nvs]") {
+    auto& prefs = fake_preferences();
+    prefs = FakePreferenceStore{}; prefs.enabled = true;
+    compressorDaySaved = {};
+    initCompressorStatsPrefs();
+    CompressorDayStats s; s.day = 29; s.starts = 4; s.runtimeMs = 3600000u; s.running = true;
+    saveCompressorStats(s, 11);
+    const unsigned saves = prefs.saves;
+    CHECK(saves == 1);
+    s.runtimeMs += 60000u;                // one more minute: no flash write
+    saveCompressorStats(s, 11);
+    CHECK(prefs.saves == saves);
+    s.runtimeMs += COMPRESSOR_SAVE_RUNTIME_MS;   // 10 min more: written
+    saveCompressorStats(s, 11);
+    CHECK(prefs.saves == saves + 1);
+    s.running = false;                    // stop: written
+    saveCompressorStats(s, 11);
+    CHECK(prefs.saves == saves + 2);
+    REQUIRE(global_preferences->sync());
+    compressorDaySaved = {};
+    initCompressorStatsPrefs();           // after the reboot
+    CHECK(compressorDaySaved.day == 29);
+    CHECK(compressorDaySaved.month == 11);
+    CHECK(compressorDaySaved.starts == 4);
+    CHECK(compressorDaySaved.runtimeMs == 3600000u + 60000u + COMPRESSOR_SAVE_RUNTIME_MS);
+    CHECK(compressorDaySaved.running == 0);
+    prefs = FakePreferenceStore{};
+    compressorDaySaved = {}; compressorDayLoaded = false; compressorRestoreDone = false;
 }
 
 TEST_CASE("defrost running: last defrost duration 0 means a defrost is running (#48)", "[calc]") {

@@ -43,6 +43,7 @@ esphome:
           initBoostStatePrefs();
           loadBoostState();
           initSummerPrefs();
+          initCompressorStatsPrefs();
           // One subscription for all set commands (#92)
           id(mqtt_client).subscribe(HA_TOPIC_ROOT "/+/+/set",
               [](const std::string &topic, const std::string &payload) { handleSetCommand(topic, payload); });

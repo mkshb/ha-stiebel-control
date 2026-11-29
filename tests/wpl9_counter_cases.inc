@@ -112,7 +112,7 @@ TEST_CASE("WPL9 energy calculation uses 0x514 electrical counters only", "[wpl9-
             CHECK(std::stof(m.payload) == Approx(3101.896f)); found = true;
         }
         CHECK(m.topic != "heatingpump/calculated/energie_heiz_total_kwh/state");
-        if (m.topic == "heatingpump/calculated/cop_heiz/state") CHECK(m.payload == "unknown");
+        CHECK(m.topic != "heatingpump/calculated/cop_heiz/state");
     }
     REQUIRE(found);
     CHECK(std::string(calculatedSensors[CALC_IDX_ENERGIE_HEIZ_TOTAL_KWH].uniqueId) == "stiebel_calculated_wpl9_energie_heiz_total_kwh");
@@ -206,14 +206,15 @@ TEST_CASE("WPL9 photo regression includes NHZ on both COP sides", "[wpl9-counter
             if (it->topic.find(suffix) != std::string::npos) return it->payload;
         return std::string();
     };
-    CHECK(lastPayload("calculated/cop_heiz/state") == "unknown");
-    CHECK(lastPayload("calculated/cop_ww/state") == "unknown");
-    CHECK(lastPayload("calculated/cop_gesamt/state") == "unknown");
+    // Not computable yet: nothing published (the last retained COP would stay)
+    CHECK(lastPayload("calculated/cop_heiz/state") == "");
+    CHECK(lastPayload("calculated/cop_ww/state") == "");
+    CHECK(lastPayload("calculated/cop_gesamt/state") == "");
     send("WAERMEERTRAG_2WE_HEIZ_SUM_MWH", "0");
-    CHECK(lastPayload("calculated/cop_heiz/state") == "unknown");
+    CHECK(lastPayload("calculated/cop_heiz/state") == "");
     send("WAERMEERTRAG_2WE_HEIZ_SUM_KWH", "464");
     CHECK(lastPayload("calculated/cop_heiz/state") == "5.60");
-    CHECK(lastPayload("calculated/cop_gesamt/state") == "unknown");
+    CHECK(lastPayload("calculated/cop_gesamt/state") == "");
     send("WAERMEERTRAG_2WE_WW_SUM_MWH", "0"); send("WAERMEERTRAG_2WE_WW_SUM_KWH", "765");
     CHECK(mqttFindPayload("HEIZMODUL_WPL/WAERMEERTRAG_2WE_HEIZ_SUM_KWH/state") == "464");
     CHECK(mqttFindPayload("calculated/wpl9_nhz_heiz_total_kwh/state") == "464.000");
@@ -229,7 +230,7 @@ TEST_CASE("WPL9 photo regression includes NHZ on both COP sides", "[wpl9-counter
     // Reboot with an NVS base must not publish a partial total or numeric COP.
     copEnergyValues.clear(); copEnergyByMember.clear(); wpl9EnergyPairs.clear();
     updateCOPCalculations();
-    CHECK(mqttFindPayload("calculated/cop_heiz/state") == "unknown");
+    CHECK_FALSE(mqttTopicPublished("calculated/cop_heiz/state"));   // last COP stays
     CHECK_FALSE(mqttTopicPublished("calculated/wpl9_waerme_heiz_total_kwh/state"));
     // Fresh zero counters must override a stale nonzero NVS base, not divide by it.
     for (const char* b : {"EL_AUFNAHMELEISTUNG_HEIZ", "EL_AUFNAHMELEISTUNG_WW",
@@ -237,11 +238,11 @@ TEST_CASE("WPL9 photo regression includes NHZ on both COP sides", "[wpl9-counter
         for (const char* suffix : {"_SUM_MWH", "_SUM_KWH", "_TAG_KWH", "_TAG_WH"})
             send((std::string(b)+suffix).c_str(), "0");
     }
-    CHECK(lastPayload("calculated/cop_heiz/state") == "unknown");
+    CHECK(lastPayload("calculated/cop_heiz/state") == "");
     CHECK(energyBase.v[0] == 0);
     send("WAERMEERTRAG_2WE_HEIZ_SUM_MWH", "0");
     send("WAERMEERTRAG_2WE_HEIZ_SUM_KWH", "0");
-    CHECK(lastPayload("calculated/cop_heiz/state") == "unknown"); // zero denominator
+    CHECK(lastPayload("calculated/cop_heiz/state") == ""); // zero denominator: not published
     // NHZ is resistance heating: with no VD electricity/heat, its ratio is 1.
     send("WAERMEERTRAG_2WE_HEIZ_SUM_MWH", "0");
     send("WAERMEERTRAG_2WE_HEIZ_SUM_KWH", "464");

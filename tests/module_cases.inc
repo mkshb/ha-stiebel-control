@@ -322,9 +322,9 @@ TEST_CASE("COP: no value without electrical energy or a missing register", "[cal
     storeCOPEnergyValue("WAERMEERTRAG_2WE_HEIZ_SUM_MWH", "1");
     storeCOPEnergyValue("EL_AUFNAHMELEISTUNG_HEIZ_SUM_MWH", "0");
     mmWpmInputs(); updateCOPCalculations();
-    CHECK(mmPayload(kRoot + "/calculated/cop_ww/state") == (kModel.wpmDisplayCounters ? "unknown" : "<none>"));
+    CHECK(mmPayload(kRoot + "/calculated/cop_ww/state") == "<none>");
     CHECK(mmPayload(kRoot + "/calculated/cop_heiz/state") == (kModel.wpmDisplayCounters ? "10.00" : "<none>"));
-    CHECK(mmPayload(kRoot + "/calculated/cop_gesamt/state") == (kModel.wpmDisplayCounters ? "unknown" : "<none>"));
+    CHECK(mmPayload(kRoot + "/calculated/cop_gesamt/state") == "<none>");
     mmResetEnergy();
 }
 
@@ -351,7 +351,8 @@ TEST_CASE("COP: the kWh remainder (0..999) is added to the whole MWh", "[calc][e
         mmWpmInputs();
         if (kModel.wpmDisplayCounters) copEnergyValues.erase("EL_AUFNAHMELEISTUNG_HEIZ_SUM_KWH");
         updateCOPCalculations();
-        CHECK(mmPayload(kRoot + "/calculated/cop_heiz/state") == (kModel.wpmDisplayCounters ? "unknown" : "4.10"));   // 20.5 / 5
+        // WPM: not computable, the last COP stays
+        CHECK(mmPayload(kRoot + "/calculated/cop_heiz/state") == (kModel.wpmDisplayCounters ? "4.00" : "4.10"));   // 20.5 / 5
     }
     mmResetEnergy();
 }

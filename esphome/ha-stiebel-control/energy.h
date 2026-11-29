@@ -89,11 +89,12 @@ void publishWpmDisplayCOP() {
                   wplBaseTotal(i, (b+"_SUM_MWH").c_str(), (b+"_SUM_KWH").c_str(),
                                (b+"_TAG_KWH").c_str(), (b+"_TAG_WH").c_str(), totals[i]);
     }
+    // Not computable yet (e.g. after a reboot until all current-boot counters
+    // arrived): publish nothing, so the last retained COP stays in place.
     auto publish = [](int idx, bool ready, float heat, float electricity) {
+        if (!ready || electricity <= 0.001f || !std::isfinite(heat) || !std::isfinite(electricity)) return;
         char value[24];
-        if (ready && electricity > 0.001f && std::isfinite(heat) && std::isfinite(electricity))
-            snprintf(value, sizeof(value), "%.2f", heat/electricity);
-        else snprintf(value, sizeof(value), "unknown");
+        snprintf(value, sizeof(value), "%.2f", heat/electricity);
         publishCalculatedState(calculatedSensors[idx].stateTopic, value);
     };
     float nhz[2] = {};
