@@ -1818,6 +1818,31 @@ TEST_CASE("ABTAUUNGAKTIV is a binary sensor with on/off payloads", "[meta]") {
     CHECK(std::string(meta->payloadOff) == "off");
 }
 
+#if defined(HA_WPL9_IWS_SCALING)
+TEST_CASE("WPL9: refrigerant registers in the WPL-A 07 scaling, flow with metadata", "[meta][wpl9]") {
+    // Bus scan 2026-11-29 on HEIZMODUL_WPL / KESSEL: raw 2222 / 497 bar*100, 62 K*10, 1471 l/min*100
+    struct Row { const char* name; unsigned type; const char* unit; };
+    static const Row rows[] = {
+        {"ANZEIGE_HOCHDRUCK", et_cent_val, "bar"},
+        {"ANZEIGE_NIEDERDRUCK", et_cent_val, "bar"},
+        {"VERDAMPFERISTTEMP_KOMPENSIERT", et_dec_val, "°C"},
+        {"ISTWERT_UEBERHITZUNG_VERDAMPFER", et_dec_val, "K"},
+        {"SOLLWERT_UEBERHITZUNG", et_dec_val, "K"},
+        {"LUEFTERDREHZAHL", et_default, "%"},
+        {"VOLUMENSTROM_4F47", et_cent_val, "L/min"},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const ElsterIndex* ei = GetElsterIndex(r.name);
+        REQUIRE(std::string(ei->Name) == r.name);
+        CHECK(ei->Type == r.type);
+        const ElsterMeta* meta = GetElsterMeta(ei);
+        REQUIRE(meta != nullptr);
+        CHECK(std::string(meta->unit) == r.unit);
+    }
+}
+#endif
+
 TEST_CASE("WPMW II: IWS values and parameters carry read-only metadata (#52)", "[meta][wpmw2]") {
     // type with / without HA_CONTROLLER_WPMW2, then the HA metadata under WPMW II
     struct Row { const char* name; unsigned type; unsigned typeOther; const char* deviceClass; const char* unit; };
@@ -1841,6 +1866,11 @@ TEST_CASE("WPMW II: IWS values and parameters carry read-only metadata (#52)", "
 #if defined(HA_CONTROLLER_WPLA)
             // WPL-A 07: corrected after the display check (display 5.6 C at raw 56), see test_kelster.cpp
             if (std::string(r.name) == "VERDAMPFERISTTEMP_KOMPENSIERT") continue;
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+            // WPL9: WPL-A 07 scaling on HEIZMODUL_WPL, see the WPL9 test case below
+            if (std::string(r.name) == "VERDAMPFERISTTEMP_KOMPENSIERT" ||
+                std::string(r.name) == "LUEFTERDREHZAHL") continue;
 #endif
             CHECK(ei->Type == r.typeOther);
             CHECK(meta == nullptr);

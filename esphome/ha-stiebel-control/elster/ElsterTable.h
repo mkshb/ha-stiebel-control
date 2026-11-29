@@ -2055,13 +2055,13 @@ const ElsterIndex ElsterTable[] =
 #else
   { "MESSSTROM_NIEDERDRUCK"                       , 0x07a5, 0               , false, false },
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   // hundredths of bar. WPL13E (WPMW II/IWS): standstill 7.5 bar, run HP 13.1 / LP 4.1 bar; WPL-A 07 display 21.44 bar at raw 2166
   { "ANZEIGE_HOCHDRUCK"                           , 0x07a6, et_cent_val     , false, true  },
 #else
   { "ANZEIGE_HOCHDRUCK"                           , 0x07a6, et_dec_val      , false, false },
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   // hundredths of bar. WPL13E (WPMW II/IWS): standstill 7.5 bar, run HP 13.1 / LP 4.1 bar; WPL-A 07 display 5.72 bar at raw 569
   { "ANZEIGE_NIEDERDRUCK"                         , 0x07a7, et_cent_val     , false, true  },
 #else
@@ -2075,7 +2075,7 @@ const ElsterIndex ElsterTable[] =
 #else
   { "VERDICHTER"                                  , 0x07a8, et_dec_val      , false, true  },
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   // tenths of °C. WPMW II: display INFO IWS VERDAMPFER (evaporator outlet); WPL-A 07: display 5.6 °C at raw 56
   { "VERDAMPFERISTTEMP_KOMPENSIERT"               , 0x07a9, et_dec_val      , false, true  },
 #else
@@ -2175,13 +2175,13 @@ const ElsterIndex ElsterTable[] =
   { "HD_EVE_FUNKTION"                             , 0x07f0, 0               , false, false },
   { "HD_EVE_GRENZWERT_VHD"                        , 0x07f1, 0               , false, false },
   { "BETRIEBSART_WP"                              , 0x07f2, 0               , true , true  },
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_WPL9_IWS_SCALING)
   // WPL13E: tenths of K (setpoint 56 = 5.6 K)
   { "SOLLWERT_UEBERHITZUNG"                       , 0x07f3, et_dec_val      , false, true  },
 #else
   { "SOLLWERT_UEBERHITZUNG"                       , 0x07f3, 0               , false, false },
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   // tenths of K. WPL13E: setpoint 56 = 5.6 K; WPL-A 07: display -2.0 K
   { "ISTWERT_UEBERHITZUNG_VERDAMPFER"             , 0x07f4, et_dec_val      , false, true  },
 #else
@@ -2259,7 +2259,7 @@ const ElsterIndex ElsterTable[] =
   { "KONFIG_0_BIS_5V"                             , 0x0830, 0               , false, false },
   { "MESSSTROM_MITTELDRUCK"                       , 0x0831, 0               , false, false },
   { "ANZEIGE_MITTELDRUCK"                         , 0x0832, 0               , false, false },
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_WPL9_IWS_SCALING)
   // WPMW II: IWS: display INFO IWS LUEFTER in %, 0 at standstill, about 83 running
   { "LUEFTERDREHZAHL"                             , 0x0833, 0               , false, true  },
 #else
@@ -4121,7 +4121,11 @@ const ElsterIndex ElsterTable[] =
   { "KUEHLEN_ISTTEMP"                             , 0x4f44, et_dec_val      , false, false },
   { "KUEHLEN_SOLLTEMP"                            , 0x4f45, et_dec_val      , false, false },
   { "HEIZUNGSDRUCK"                               , 0x4f46, et_cent_val     , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "VOLUMENSTROM_4F47"                           , 0x4f47, et_cent_val     , false, true  }, // WPL9: 14.71 l/min at 5.8 K spread, matches the heat counter
+#else
   { "VOLUMENSTROM_4F47"                           , 0x4f47, et_cent_val     , false, false },
+#endif
   { "ZEITINTERVALL_4F4D"                          , 0x4f4d, et_dec_val      , false, false },
   { "RESTSTILLSTANDSZEIT"                         , 0x4f4e, 0               , false, false },
   { "AUSSENTEMPERATUR_WP"                         , 0x4f4f, et_dec_val      , false, false },
@@ -4328,11 +4332,11 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x07a5, "MESSSTROM_NIEDERDRUCK", LNAME_MESSSTROM_NIEDERDRUCK, "sensor", "current", "mA", "measurement", "mdi:current-dc", NULL, NULL },
 #else
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   { 0x07a6, "ANZEIGE_HOCHDRUCK", LNAME_ANZEIGE_HOCHDRUCK, "sensor", "pressure", "bar", "measurement", "mdi:gauge", NULL, NULL },
 #else
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   { 0x07a7, "ANZEIGE_NIEDERDRUCK", LNAME_ANZEIGE_NIEDERDRUCK, "sensor", "pressure", "bar", "measurement", "mdi:gauge", NULL, NULL },
 #else
 #endif
@@ -4341,7 +4345,7 @@ const ElsterMeta ElsterMetaTable[] =
 #else
   { 0x07a8, "VERDICHTER", LNAME_VERDICHTER, "sensor", "power", "W", "measurement", "mdi:pump", NULL, NULL },
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   { 0x07a9, "VERDAMPFERISTTEMP_KOMPENSIERT", LNAME_VERDAMPFERISTTEMP_KOMPENSIERT, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
 #else
 #endif
@@ -4357,11 +4361,11 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x0801, "LZ_VERD_1_2_KUEHLBETRIEB", LNAME_LZ_VERD_1_2_KUEHLBETRIEB, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
   { 0x0803, "LZ_VERD_2_WW_BETRIEB", "Laufzeit Verdichter Warmwasser", "sensor", "duration", "h", "total_increasing", "mdi:timer", NULL, NULL },
   { 0x07f2, "BETRIEBSART_WP", LNAME_BETRIEBSART_WP, "sensor", "", "", "", "mdi:hvac", NULL, NULL },
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_WPL9_IWS_SCALING)
   { 0x07f3, "SOLLWERT_UEBERHITZUNG", "Überhitzung Soll", "sensor", "temperature", "K", "measurement", "mdi:thermometer-alert", NULL, NULL },
 #else
 #endif
-#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA)
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_CONTROLLER_WPLA) || defined(HA_WPL9_IWS_SCALING)
   { 0x07f4, "ISTWERT_UEBERHITZUNG_VERDAMPFER", "Überhitzung Ist", "sensor", "temperature", "K", "measurement", "mdi:thermometer-alert", NULL, NULL },
 #else
 #endif
@@ -4377,7 +4381,7 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x0822, "VORLAUFISTTEMP_WP_IWS", LNAME_VORLAUFISTTEMP_WP_IWS, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
 #else
 #endif
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_WPL9_IWS_SCALING)
   { 0x0833, "LUEFTERDREHZAHL", LNAME_LUEFTERDREHZAHL, "sensor", "", "%", "", "mdi:fan", NULL, NULL },
 #else
 #endif
@@ -4430,6 +4434,10 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x4f98, "MINIMALE_PUMPLEISTUNG", "Minimale Pumpleistung", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
   { 0x4f99, "MAXIMALE_PUMPLEISTUNG", "Maximale Pumpleistung", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
   { 0x4f9f, "UNTERKUEHLUNG_EXVENTIL_EIN", "Unterkühlung Exventil Ein", "sensor", "", "K", "measurement", "mdi:thermometer-lines", NULL, NULL },
+#endif
+// WPL9 (bus scan 2026-11-29): metadata for rows above that only this model announces
+#if defined(HA_WPL9_IWS_SCALING)
+  { 0x4f47, "VOLUMENSTROM_4F47", "Volumenstrom Heizkreis", "sensor", "volume_flow_rate", "L/min", "measurement", "mdi:water-pump", NULL, NULL },
 #endif
 // WPL-A 07: metadata rows for the rows above whose type was corrected (display checked 2026-11-20/22)
 #if defined(HA_CONTROLLER_WPLA)

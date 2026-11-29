@@ -30,6 +30,20 @@ extern const SignalRequest signalRequests[] = {
     {"WPVORLAUFIST",               FREQ_30S,   cm_kessel},   // Keep existing KESSEL flow-temperature feedback updating.
     {"SPEICHERSOLLTEMP",           FREQ_10MIN, cm_kessel},   // Preserve the separate legacy KESSEL feedback; do not alias MANAGER.
 
+    // Hydraulics and limits; real values on the KESSEL bus scan 2026-11-29.
+    // Semantics follow the signal names, a display check is still open.
+    {"VORLAUFISTTEMP_WP",              FREQ_1MIN,  cm_kessel},   // 0x4f41
+    {"RUECKLAUFISTTEMP_WP",            FREQ_1MIN,  cm_kessel},   // 0x4f43
+    {"VOLUMENSTROM_4F47",              FREQ_1MIN,  cm_kessel},   // 0x4f47 l/min
+    {"HEIZKURVE",                      FREQ_60MIN, cm_kessel},   // 0x010e
+    {"BIVALENTPARALLELTEMPERATUR_HZG", FREQ_60MIN, cm_kessel},   // 0x01ac
+    {"BIVALENTPARALLELTEMPERATUR_WW",  FREQ_60MIN, cm_kessel},   // 0x01ad
+    {"BIVALENZALTERNATIVTEMPERATUR_HZG", FREQ_60MIN, cm_kessel}, // 0x01ae
+    {"BIVALENZALTERNATIVTEMPERATUR_WW",  FREQ_60MIN, cm_kessel}, // 0x01af
+    {"MAX_HEIZUNG_TEMP",               FREQ_60MIN, cm_kessel},   // 0x01e8
+    {"MAX_TEMP_KESSEL",                FREQ_60MIN, cm_kessel},   // 0x0028
+    {"AUSSEN_FROSTTEMP",               FREQ_60MIN, cm_kessel},   // 0x0a00
+
     // DHW settings: verified CAN-B feedback, matching writable discovery.
     {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
     {"EINSTELL_SPEICHERSOLLTEMP2", FREQ_10MIN, cm_kessel_canb},
@@ -64,6 +78,25 @@ extern const SignalRequest signalRequests[] = {
     {"LAUFZEIT_VD_ABTAUEN",           FREQ_10MIN, cm_heizmodul_wpl},
     // Poll thousands; its reply requests the remainder immediately (fresh pair).
     {"VERDICHTER_STARTS_K_4EF0",      FREQ_1MIN, cm_heizmodul_wpl},
+
+    // Refrigerant circuit, compressor and defrost; real values on the
+    // HEIZMODUL_WPL bus scan 2026-11-29, scaling as on the WPL-A 07 (HA_WPL9_IWS_SCALING).
+    {"HEISSGAS_TEMP",                   FREQ_1MIN,  cm_heizmodul_wpl},   // 0x0265
+    {"ANZEIGE_HOCHDRUCK",               FREQ_1MIN,  cm_heizmodul_wpl},   // 0x07a6 bar
+    {"ANZEIGE_NIEDERDRUCK",             FREQ_1MIN,  cm_heizmodul_wpl},   // 0x07a7 bar
+    {"VERDAMPFERISTTEMP_KOMPENSIERT",   FREQ_1MIN,  cm_heizmodul_wpl},   // 0x07a9
+    {"VERDICHTER_EINTRITTSTEMP",        FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06d9
+    {"ISTWERT_UEBERHITZUNG_VERDAMPFER", FREQ_1MIN,  cm_heizmodul_wpl},   // 0x07f4 K
+    {"SOLLWERT_UEBERHITZUNG",           FREQ_10MIN, cm_heizmodul_wpl},   // 0x07f3 K
+    {"ISTDREHZAHL_VERDICHTER",          FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06eb, unit open
+    {"LUEFTERDREHZAHL",                 FREQ_1MIN,  cm_heizmodul_wpl},   // 0x0833 %
+    {"AUSSENTEMPERATUR_WP",             FREQ_10MIN, cm_heizmodul_wpl},   // 0x4f4f, air inlet
+    {"TEMPERATUR_INV_VERDICHTER",       FREQ_10MIN, cm_heizmodul_wpl},   // 0xc1e7
+    {"STARTS_ABTAUUNG",                 FREQ_10MIN, cm_heizmodul_wpl},   // 0x0806
+    {"ZEITDAUER_LETZTE_ABTAUUNG",       FREQ_10MIN, cm_heizmodul_wpl},   // 0x0807, unit open (raw 3)
+    {"LAUFZEIT_DHC1",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x0259 h
+    {"LAUFZEIT_DHC2",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x025a h
+    {"LZ_DHC12",                        FREQ_60MIN, cm_heizmodul_wpl},   // 0x0805 h
 
     // ========================================================================
     // ENERGY: WPM electricity and heat counters on 0x514 (see migration notes)

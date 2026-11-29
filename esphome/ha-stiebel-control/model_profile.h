@@ -45,6 +45,9 @@
 #if HA_MODEL_ID == HA_MODEL_ID_wpl9
   #define HA_HAS_WPM_PROGRAM_LABELS
   #define HA_HAS_WPM_DISPLAY_COUNTERS
+  // Refrigerant circuit registers on HEIZMODUL_WPL (0x514) answer in the WPL-A 07
+  // scaling (bus scan 2026-11-29); hydraulic flow on KESSEL 0x4f47.
+  #define HA_WPL9_IWS_SCALING
 #endif
 
 // WPM3 operating mode names (WPL 10 AC; WPL-A 07, whose display shows the same five names, #119)
