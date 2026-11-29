@@ -43,6 +43,12 @@ extern const SignalRequest signalRequests[] = {
     {"MAX_HEIZUNG_TEMP",               FREQ_60MIN, cm_kessel},   // 0x01e8
     {"MAX_TEMP_KESSEL",                FREQ_60MIN, cm_kessel},   // 0x0028
     {"AUSSEN_FROSTTEMP",               FREQ_60MIN, cm_kessel},   // 0x0a00
+    // Buffer: the heating curve sets PUFFERSOLL (same value as KESSELSOLLTEMP); the heat
+    // pump charges the buffer until its lower sensor reaches it (KESSEL scan 2026-11-29:
+    // PUFFERTRIEB 1, KOMBISPEICHER 1, setpoint 28.7, bottom 29.0, SAMMLER_PUMPE 256).
+    {"PUFFERTEMP_UNTEN1",              FREQ_30S,   cm_kessel},   // 0x0078
+    {"PUFFERSOLL",                     FREQ_1MIN,  cm_kessel},   // 0x01d5
+    {"SAMMLER_PUMPE",                  FREQ_1MIN,  cm_kessel},   // 0x0064, raw bit field
 
     // DHW settings: verified CAN-B feedback, matching writable discovery.
     {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
