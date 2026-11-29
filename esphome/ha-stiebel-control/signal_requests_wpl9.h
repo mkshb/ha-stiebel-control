@@ -49,6 +49,14 @@ extern const SignalRequest signalRequests[] = {
     {"PUFFERTEMP_UNTEN1",              FREQ_30S,   cm_kessel},   // 0x0078
     {"PUFFERSOLL",                     FREQ_1MIN,  cm_kessel},   // 0x01d5
     {"SAMMLER_PUMPE",                  FREQ_1MIN,  cm_kessel},   // 0x0064, raw bit field
+    // Design point and DHW settings (KESSEL scan: -10 C / 8.2 kW, DHW anti-legionella
+    // setpoint 60 C, hysteresis 3 K, anti-legionella treatment off).
+    {"AUSLEGUNGSTEMPERATUR",           FREQ_60MIN, cm_kessel},   // 0x0665 C
+    {"WAERMEBEDARF",                   FREQ_60MIN, cm_kessel},   // 0x0666 kW
+    {"WW_SOLLTEMPERATUR",              FREQ_60MIN, cm_kessel},   // 0x4ef9 C
+    {"WARMWASSERHYSTERESE",            FREQ_60MIN, cm_kessel},   // 0x4f25 K
+    {"ANTILEGIONELLENBEHANDLUNG",      FREQ_10MIN, cm_kessel},   // 0x4f28, raw 0/1
+    {"ANTILEGIONELLEN",                FREQ_10MIN, cm_manager},  // 0x0101
 
     // DHW settings: verified CAN-B feedback, matching writable discovery.
     {"EINSTELL_SPEICHERSOLLTEMP",  FREQ_10MIN, cm_kessel_canb},
@@ -84,6 +92,15 @@ extern const SignalRequest signalRequests[] = {
     {"SOLLSPREIZUNG",              FREQ_60MIN, cm_manager},  // 0x067e K
     {"STANDBY_PUMPENLEISTUNG",     FREQ_60MIN, cm_manager},  // 0x067d %
     {"MAXIMALE_PUMPENLEISTUNG",    FREQ_60MIN, cm_manager},  // 0x067f %
+    // Electric booster (NHZ/DHC): stage relays and 2nd heat generator status, to see
+    // when it switches on and which runtime counter (DHC1, DHC2, DHC12) it feeds.
+    {"RELAIS_NHZ1",                FREQ_1MIN,  cm_manager},  // 0xb3be
+    {"RELAIS_NHZ2",                FREQ_1MIN,  cm_manager},  // 0xb3bf
+    {"RELAIS_NHZ3",                FREQ_1MIN,  cm_manager},  // 0xb3c0
+    {"ZWEITER_WE_STATUS",          FREQ_1MIN,  cm_manager},  // 0xfdab
+    // The WPM's own heating efficiency (scan: day 3.50, year 3.48).
+    {"HEIZEN_EFFIZIENZ_TAG",       FREQ_10MIN, cm_manager},  // 0x501d
+    {"HEIZEN_EFFIZIENZ_JAHR",      FREQ_60MIN, cm_manager},  // 0x501e
     // Restore the previously used MANAGER return-temperature source.
     // KESSEL returned fresh -255; valid MANAGER feedback was confirmed live.
     {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_manager},
@@ -114,6 +131,12 @@ extern const SignalRequest signalRequests[] = {
     {"LAUFZEIT_DHC1",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x0259 h
     {"LAUFZEIT_DHC2",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x025a h
     {"LZ_DHC12",                        FREQ_60MIN, cm_heizmodul_wpl},   // 0x0805 h
+    // Inverter: live electrical power = voltage x current (scan: 218.7 V, 8.7 A).
+    {"SPANNUNG_INVERTER",               FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06b1 V
+    {"STROM_INVERTER",                  FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06b2 A
+    {"STROM_MOTOR",                     FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06b4 A
+    {"SOLLDREHZAHL_VERDICHTER",         FREQ_1MIN,  cm_heizmodul_wpl},   // 0x06ec, unit open
+    {"UMGEBUNGSTEMPERATUR_INVERTER",    FREQ_10MIN, cm_heizmodul_wpl},   // 0xc1e6 C
 
     // ========================================================================
     // ENERGY: WPM electricity and heat counters on 0x514 (see migration notes)

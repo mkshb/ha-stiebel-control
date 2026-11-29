@@ -1720,7 +1720,11 @@ const ElsterIndex ElsterTable[] =
   { "TEST_OBJEKT_34"                              , 0x0663, 0               , false, false },
   { "TEST_OBJEKT_35"                              , 0x0664, 0               , false, false },
   { "AUSLEGUNGSTEMPERATUR"                        , 0x0665, et_dec_val      , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "WAERMEBEDARF"                                , 0x0666, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "WAERMEBEDARF"                                , 0x0666, et_dec_val      , false, false },
+#endif
   { "TEST_OBJEKT_38"                              , 0x0667, 0               , false, false },
   { "TEST_OBJEKT_39"                              , 0x0668, 0               , false, false },
   { "TEST_OBJEKT_40"                              , 0x0669, 0               , false, false },
@@ -1807,10 +1811,22 @@ const ElsterIndex ElsterTable[] =
   { "TEST_OBJEKT_109"                             , 0x06ae, 0               , false, false },
   { "TEST_OBJEKT_110"                             , 0x06af, 0               , false, false },
   { "TEST_OBJEKT_111"                             , 0x06b0, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "SPANNUNG_INVERTER"                           , 0x06b1, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "SPANNUNG_INVERTER"                           , 0x06b1, et_dec_val      , false, false },
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+  { "STROM_INVERTER"                              , 0x06b2, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "STROM_INVERTER"                              , 0x06b2, et_dec_val      , false, false },
+#endif
   { "TEST_OBJEKT_114"                             , 0x06b3, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "STROM_MOTOR"                                 , 0x06b4, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "STROM_MOTOR"                                 , 0x06b4, et_dec_val      , false, false },
+#endif
   { "TEST_OBJEKT_116"                             , 0x06b5, 0               , false, false },
   { "TEST_OBJEKT_117"                             , 0x06b6, 0               , false, false },
   { "TEST_OBJEKT_118"                             , 0x06b7, 0               , false, false },
@@ -4124,7 +4140,11 @@ const ElsterIndex ElsterTable[] =
   { "GEBAEUDEDAEMPFUNG"                           , 0x4f1f, 0               , false, false },
   { "PUMPENZYKLEN_4F21"                           , 0x4f21, 0               , false, false },
   { "WARMWASSERBETRIEB"                           , 0x4f24, 0               , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "WARMWASSERHYSTERESE"                         , 0x4f25, et_dec_val      , false, true  }, // WPL9: metadata below
+#else
   { "WARMWASSERHYSTERESE"                         , 0x4f25, et_dec_val      , false, false },
+#endif
 #if defined(HA_CONTROLLER_WPLA)
   { "ANTILEGIONELLENBEHANDLUNG"                   , 0x4f28, et_little_bool  , false, true  }, // WPL-A 07: display EIN, raw 1
 #else
@@ -4178,8 +4198,16 @@ const ElsterIndex ElsterTable[] =
 #endif
   { "STEIGUNG_KUEHLKURVE"                         , 0x4fb9, et_dec_val      , false, false },
   { "STARTTEMPERATUR"                             , 0x4fbe, et_dec_val      , false, false },
+#if defined(HA_WPL9_IWS_SCALING)
+  { "HEIZEN_EFFIZIENZ_TAG"                        , 0x501d, et_cent_val     , false, true  }, // WPL9: metadata below
+#else
   { "HEIZEN_EFFIZIENZ_TAG"                        , 0x501d, et_cent_val     , false, false },
+#endif
+#if defined(HA_WPL9_IWS_SCALING)
+  { "HEIZEN_EFFIZIENZ_JAHR"                       , 0x501e, et_cent_val     , false, true  }, // WPL9: metadata below
+#else
   { "HEIZEN_EFFIZIENZ_JAHR"                       , 0x501e, et_cent_val     , false, false },
+#endif
   { "LEISTUNG_KUEHLEN"                            , 0x7a40, et_dec_val      , false, false },
   { "EVU_SPERRE"                                  , 0xabe1, 0               , false, false },
   { "ENTLEERUNG_HYD_2"                            , 0xabe7, 0               , false, false },
@@ -4468,6 +4496,13 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x071b, "LEISTUNG_PWM_X1_16", "Pumpe X1.16 PWM", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
   { 0x071f, "LEISTUNG_PWM_X1_17", "Pumpe X1.17 PWM", "sensor", "", "%", "measurement", "mdi:pump", NULL, NULL },
   { 0x0720, "LEISTUNG_VOLT_X1_17", "Pumpe X1.17 Steuerspannung", "sensor", "voltage", "V", "measurement", "mdi:sine-wave", NULL, NULL },
+  { 0x06b1, "SPANNUNG_INVERTER", "Inverter Spannung", "sensor", "voltage", "V", "measurement", "mdi:sine-wave", NULL, NULL },
+  { 0x06b2, "STROM_INVERTER", "Inverter Strom", "sensor", "current", "A", "measurement", "mdi:current-ac", NULL, NULL },
+  { 0x06b4, "STROM_MOTOR", "Verdichter Motorstrom", "sensor", "current", "A", "measurement", "mdi:current-ac", NULL, NULL },
+  { 0x501d, "HEIZEN_EFFIZIENZ_TAG", "Effizienz Heizen Tag (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
+  { 0x501e, "HEIZEN_EFFIZIENZ_JAHR", "Effizienz Heizen Jahr (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
+  { 0x0666, "WAERMEBEDARF", "Auslegung Wärmebedarf", "sensor", "power", "kW", "measurement", "mdi:home-thermometer", NULL, NULL },
+  { 0x4f25, "WARMWASSERHYSTERESE", "Warmwasser Hysterese", "sensor", "", "K", "measurement", "mdi:arrow-expand-vertical", NULL, NULL },
 #endif
 // WPL-A 07: metadata rows for the rows above whose type was corrected (display checked 2026-11-20/22)
 #if defined(HA_CONTROLLER_WPLA)

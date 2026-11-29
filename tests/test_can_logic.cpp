@@ -1891,6 +1891,9 @@ TEST_CASE("WPL9: refrigerant registers in the WPL-A 07 scaling, flow with metada
         {"SOLLSPREIZUNG", et_dec_val, "K"},
         {"LEISTUNG_PWM_X1_16", et_default, "%"},
         {"LEISTUNG_VOLT_X1_17", et_dec_val, "V"},
+        {"STROM_INVERTER", et_dec_val, "A"},
+        {"HEIZEN_EFFIZIENZ_TAG", et_cent_val, ""},
+        {"WAERMEBEDARF", et_dec_val, "kW"},
     };
     for (const Row& r : rows) {
         INFO(r.name);
