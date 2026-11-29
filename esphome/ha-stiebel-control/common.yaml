@@ -241,8 +241,9 @@ mqtt:
 #                                       #
 #########################################
 interval:
-  # Process signal requests based on request table (runs every second)
-  - interval: 1s
+  # Process signal requests based on request table: one request per call, i.e. at
+  # most 2 per second with 500 ms spacing (the bus scan runs at 150 ms without errors)
+  - interval: 500ms
     then:
       - lambda: |-
           processSignalRequests();

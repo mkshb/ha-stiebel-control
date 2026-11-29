@@ -68,6 +68,11 @@ unsigned long getRandomInRange(unsigned long min, unsigned long max) {
     return min + (esp_random() % range);
 }
 
+// Upper bound of the random first-request offset after boot (STARTUP_MAX_OFFSET_MS).
+inline unsigned long initialRequestOffsetMaxMs(unsigned long intervalMs) {
+    return intervalMs < STARTUP_MAX_OFFSET_MS ? intervalMs : STARTUP_MAX_OFFSET_MS;
+}
+
 // Request table entries resolved once when the request manager starts: the
 // ElsterIndex pointer (nullptr = unknown/blacklisted, skipped) and the schedule key
 // per member. Avoids two name searches and string keys per entry and second.
@@ -133,8 +138,9 @@ void processSignalRequests() {
             unsigned long intervalMs = req.frequency * 1000UL;
             const size_t members = (req.member == cm_other) ? REQUEST_ALL_MEMBER_COUNT : 1;
             for (size_t m = 0; m < members; m++) {
-                // Random offset between 0 and full interval using ESP32 hardware RNG
-                nextRequestTime[r.key[m]] = now + getRandomInRange(0, intervalMs + 1);
+                // Random offset between 0 and the interval (capped for slow signals),
+                // ESP32 hardware RNG
+                nextRequestTime[r.key[m]] = now + getRandomInRange(0, initialRequestOffsetMaxMs(intervalMs) + 1);
             }
         }
         ESP_LOGI("REQUEST_MGR", "Initialized %d signal schedules", nextRequestTime.size());
@@ -191,7 +197,7 @@ void processSignalRequests() {
     }
 
     // Continue after the last checked signal next time. Without this every call started
-    // at index 0 and, with more due requests than one per second, the end of the table
+    // at index 0 and, with more due requests than one per call, the end of the table
     // was never polled.
     signalProcessingStartIndex = currentIndex;
 

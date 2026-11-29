@@ -41,8 +41,15 @@ static_assert(sizeof(HA_TOPIC_ROOT) - 1 <= 24, "device_name: at most 24 characte
 // Delay after boot before starting signal requests (milliseconds)
 #define STARTUP_DELAY_MS 30000
 
-// Maximum number of requests to send per iteration (rate limiting)
+// Maximum number of requests to send per iteration (rate limiting). The request
+// manager runs every 500 ms (common.yaml), i.e. at most 2 requests per second,
+// evenly spaced.
 #define MAX_REQUESTS_PER_ITERATION 1
+
+// After boot every signal gets a random first request time within its interval, so
+// the start is spread out. Slow signals (30/60 min) are capped at this offset: their
+// first value arrives within 10 min after a reboot instead of up to an hour.
+#define STARTUP_MAX_OFFSET_MS 600000UL
 
 // ============================================================================
 // TIMING INTERVALS (for use in signalRequests table)

@@ -2625,6 +2625,14 @@ TEST_CASE("request manager: table resolved once, unknown/blacklisted skipped", "
     fake_millis() = 0;
 }
 
+TEST_CASE("request manager: slow signals get their first request within 10 min after boot", "[can][requests]") {
+    CHECK(initialRequestOffsetMaxMs(30000UL) == 30000UL);       // 30 s: full interval as before
+    CHECK(initialRequestOffsetMaxMs(600000UL) == 600000UL);     // 10 min: unchanged
+    CHECK(initialRequestOffsetMaxMs(1800000UL) == STARTUP_MAX_OFFSET_MS);
+    CHECK(initialRequestOffsetMaxMs(3600000UL) == STARTUP_MAX_OFFSET_MS);
+    CHECK(STARTUP_MAX_OFFSET_MS == 600000UL);
+}
+
 // ============================================================================
 // #55: SG Ready read-back without delay()
 // ============================================================================
