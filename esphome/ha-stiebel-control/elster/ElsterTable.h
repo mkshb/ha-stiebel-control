@@ -4392,7 +4392,8 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x07a7, "ANZEIGE_NIEDERDRUCK", LNAME_ANZEIGE_NIEDERDRUCK, "sensor", "pressure", "bar", "measurement", "mdi:gauge", NULL, NULL },
 #else
 #endif
-#ifdef HA_CONTROLLER_WPMW2
+#if defined(HA_CONTROLLER_WPMW2) || defined(HA_WPL9_IWS_SCALING)
+  // Status word on WPMW II and WPL9 (raw/10), not a power
   { 0x07a8, "VERDICHTER", LNAME_VERDICHTER, "sensor", NULL, NULL, "measurement", "mdi:pump", NULL, NULL },
 #else
   { 0x07a8, "VERDICHTER", LNAME_VERDICHTER, "sensor", "power", "W", "measurement", "mdi:pump", NULL, NULL },
@@ -4428,7 +4429,12 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x4f06, "LAUFZEIT_VD_ABTAUEN", LNAME_WPL9_RUNTIME_DEFROST, "sensor", "duration", "h", "total_increasing", "mdi:timer", NULL, NULL },
 #endif
   { 0x0806, "STARTS_ABTAUUNG", "Abtauungen gesamt", "sensor", "", "", "total_increasing", "mdi:snowflake-melt", NULL, NULL },
+#if defined(HA_WPL9_IWS_SCALING)
+  // WPL9: minutes (raw 3 for the 3-minute defrosts in the bus capture of 2026-11-29)
+  { 0x0807, "ZEITDAUER_LETZTE_ABTAUUNG", "Dauer letzte Abtauung", "sensor", "duration", "min", "measurement", "mdi:timer-snowflake", NULL, NULL },
+#else
   { 0x0807, "ZEITDAUER_LETZTE_ABTAUUNG", "Dauer letzte Abtauung", "sensor", "duration", "s", "measurement", "mdi:timer-snowflake", NULL, NULL },
+#endif
 #ifdef HA_CONTROLLER_WPMW2
   { 0x0822, "VORLAUFISTTEMP_WP_IWS", LNAME_VORLAUFISTTEMP_WP_IWS, "sensor", "temperature", "°C", "measurement", "mdi:thermometer", NULL, NULL },
 #else

@@ -1186,6 +1186,42 @@ TEST_CASE("compressor stats: reset at the heat pump's day change", "[calc][compr
     CHECK(s.starts == 1);
 }
 
+#if defined(HA_WPL9_IWS_SCALING)
+TEST_CASE("WPL9: VERDICHTER status word bit 0x100 marks a running defrost", "[calc][wpl9][defrost]") {
+    resetDiscoveryState();
+    mqtt_client_instance().clear();
+    resetStateCache();
+    const ElsterIndex* ei = GetElsterIndex("VERDICHTER");
+    REQUIRE(std::string(ei->Name) == "VERDICHTER");
+    auto last = [](const char* suffix) {
+        std::string p;
+        for (const auto& m : mqtt_client_instance().messages)
+            if (m.topic.find(suffix) != std::string::npos) p = m.payload;
+        return p;
+    };
+    updateSensor(CanMembers[cm_heizmodul], ei, "2.4");    // heating (raw 24)
+    CHECK(last("calculated/abtauung_laeuft/state") == "off");
+    CHECK(lastVerdichterValue == Approx(2.4f));
+    updateSensor(CanMembers[cm_heizmodul], ei, "28.0");   // defrost (raw 280)
+    CHECK(last("calculated/abtauung_laeuft/state") == "on");
+    updateSensor(CanMembers[cm_heizmodul], ei, "26.4");   // defrost, compressor bit off (raw 264)
+    CHECK(last("calculated/abtauung_laeuft/state") == "on");
+    updateSensor(CanMembers[cm_heizmodul], ei, "0.8");    // standstill (raw 8)
+    CHECK(last("calculated/abtauung_laeuft/state") == "off");
+    // Another member's answer under this name (bus scan) changes nothing
+    updateSensor(CanMembers[cm_heizmodul], ei, "2.4");
+    updateSensor(CanMembers[cm_kessel], ei, "0.0");
+    CHECK(lastVerdichterValue == Approx(2.4f));
+    const ElsterMeta* meta = GetElsterMeta(ei);
+    REQUIRE(meta != nullptr);
+    CHECK(meta->unit == nullptr);
+    const ElsterMeta* dur = GetElsterMeta(GetElsterIndex("ZEITDAUER_LETZTE_ABTAUUNG"));
+    REQUIRE(dur != nullptr);
+    CHECK(std::string(dur->unit) == "min");
+    lastVerdichterValue = NAN;
+}
+#endif
+
 TEST_CASE("compressor stats are published with the compressor state", "[calc][compressor]") {
     resetDiscoveryState();
     compressorStats = CompressorDayStats{};

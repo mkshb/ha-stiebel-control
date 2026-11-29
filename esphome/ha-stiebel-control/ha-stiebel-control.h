@@ -380,10 +380,27 @@ void updateSensor(const CanMember &cm, const ElsterIndex *ei, const std::string 
 
         case HASH_VERDICHTER: {
             if (kModel.compressorFromKessel) break;   // placeholders, see BETRIEBS_STATUS
+#if defined(HA_WPL9_IWS_SCALING)
+            // WPL9: only HEIZMODUL (0x500) carries the compressor status word. During a bus
+            // scan other members answer this index with their own value and would switch
+            // compressor_active (and the electrical power) off.
+            if (strcmp(cm.Name, "HEIZMODUL") != 0) break;
+#endif
             char* endPtr;
             float floatValue = strtof(value.c_str(), &endPtr);
             if (endPtr != value.c_str() && *endPtr == '\0') {
                 lastVerdichterValue = floatValue;
+#if defined(HA_WPL9_IWS_SCALING)
+                // WPL9 status word (bus capture of three defrosts, 2026-11-29): raw 8 at
+                // standstill, 24 while heating, 264/280 while defrosting -> bit 0x100 = defrost.
+                // ABTAUUNGAKTIV stays off on this model.
+                {
+                    const long raw = static_cast<long>(floatValue * 10.0f + (floatValue >= 0 ? 0.5f : -0.5f));
+                    publishCalculatedSensorDiscovery(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT], false);
+                    publishCalculatedState(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT].stateTopic,
+                                           (raw & 0x100) ? "on" : "off");
+                }
+#endif
                 // Compressor state will be calculated and published by scheduler
             } else {
                 ESP_LOGW("CALC", "Failed to parse VERDICHTER value: %s", value.c_str());

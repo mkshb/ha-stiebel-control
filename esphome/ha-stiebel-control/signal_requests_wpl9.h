@@ -127,7 +127,7 @@ extern const SignalRequest signalRequests[] = {
     {"AUSSENTEMPERATUR_WP",             FREQ_10MIN, cm_heizmodul_wpl},   // 0x4f4f, air inlet
     {"TEMPERATUR_INV_VERDICHTER",       FREQ_10MIN, cm_heizmodul_wpl},   // 0xc1e7
     {"STARTS_ABTAUUNG",                 FREQ_10MIN, cm_heizmodul_wpl},   // 0x0806
-    {"ZEITDAUER_LETZTE_ABTAUUNG",       FREQ_10MIN, cm_heizmodul_wpl},   // 0x0807, unit open (raw 3)
+    {"ZEITDAUER_LETZTE_ABTAUUNG",       FREQ_10MIN, cm_heizmodul_wpl},   // 0x0807 min
     {"LAUFZEIT_DHC1",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x0259 h
     {"LAUFZEIT_DHC2",                   FREQ_60MIN, cm_heizmodul_wpl},   // 0x025a h
     {"LZ_DHC12",                        FREQ_60MIN, cm_heizmodul_wpl},   // 0x0805 h
