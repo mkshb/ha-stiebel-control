@@ -1,5 +1,6 @@
 # CI-only entry point for ESP32-S3 compilation check.
 # Not intended for end-user use — heatingpump.yaml is the user-facing config.
+# Also compiles the optional HA event bridge (can_bridge.yaml).
 substitutions:
   device_name: heatingpump
   friendly_name: "Stiebel Eltron Wärmepumpe"
@@ -15,3 +16,4 @@ packages:
   can: !include ha-stiebel-control/can_esp32.yaml
   base: !include ha-stiebel-control/common.yaml
   sensors: !include ha-stiebel-control/wpl9.yaml
+  can_bridge: !include ha-stiebel-control/can_bridge.yaml

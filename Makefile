@@ -11,10 +11,12 @@ MQTT_PASS    ?= $(shell grep 'mqtt_password:' esphome/secrets.yaml | sed 's/mqtt
 OTA_ADDR     ?= heatingpump.local   # override: make upload OTA_ADDR=192.168.x.y
 
 CXX      ?= g++
-# Raw CAN frame stream (can_debug.h) and its observers (can_io.h). `make test CAN_DEBUG_TEST_FLAGS=`
-# tests without the stream, as in the default firmware build (substitution can_debug: "false").
+# Raw frame outputs and their observers (can_io.h): the MQTT stream (can_debug.h) and the Home
+# Assistant event bridge (can_bridge.h). `make test CAN_DEBUG_TEST_FLAGS= CAN_BRIDGE_TEST_FLAGS=`
+# tests without both, as in the default firmware build (can_debug: "false", no can_bridge.yaml).
 CAN_DEBUG_TEST_FLAGS ?= -DHA_CAN_DEBUG_true
-CXXFLAGS  = $(MODEL_TEST_FLAGS) $(CAN_DEBUG_TEST_FLAGS) -std=c++17 -Wall -Wextra \
+CAN_BRIDGE_TEST_FLAGS ?= -DHA_CAN_BRIDGE_true
+CXXFLAGS  = $(MODEL_TEST_FLAGS) $(CAN_DEBUG_TEST_FLAGS) $(CAN_BRIDGE_TEST_FLAGS) -std=c++17 -Wall -Wextra \
             -I. -Itests \
             -Iesphome/ha-stiebel-control \
             -Iesphome/ha-stiebel-control/elster \

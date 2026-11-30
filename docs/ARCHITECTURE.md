@@ -33,8 +33,11 @@ ha-stiebel-control/
 │       ├── ha-stiebel-control.h            # CAN entry points: processAndUpdate(), updateSensor()
 │       ├── signal_route.h                  # Signal key and model route (pure C++)
 │       ├── mqtt_publish.h                  # MQTT publish, publish-on-change state cache
+│       ├── can_frame_queue.h               # Ring buffer of raw frames and their JSON form (pure C++)
 │       ├── can_io.h                        # Frame decode, read/write requests, read-back
 │       ├── can_debug.h                     # Raw CAN frame stream over MQTT (opt-in: can_debug "true")
+│       ├── can_bridge.h                    # Raw CAN frames as HA events over the API (opt-in: can_bridge.yaml)
+│       ├── can_bridge.yaml                 # Optional package: builds in can_bridge.h and fires the events
 │       ├── paced_writes.h                  # Paced write queue (SG Ready, time programs)
 │       ├── discovery.h                     # HA device blocks and discovery payloads
 │       ├── bus_scan.h                      # Bus scan of one member
@@ -147,8 +150,10 @@ modules and not listed.
 | `wpm_status_word.h` | MANAGER status word 0x4e6a: frame check, mode and defrost bits, freshness, pure C++ | — |
 | `signal_route.h` | Signal key (`signalKey()`) and model route (`resolveSignalRoute()`), pure C++ | — |
 | `mqtt_publish.h` | `mqttPublish()` with failure counter, publish-on-change state cache | signal_route |
-| `can_io.h` | Frame decode, read/write requests, read-back after a write, clock/date writes, RX/TX frame observers | signal_route, mqtt_publish |
-| `can_debug.h` | Raw CAN frame stream over MQTT (`<root>/can_debug/…`) | can_io, mqtt_publish |
+| `can_frame_queue.h` | Ring buffer of raw frames and their JSON form, pure C++ | — |
+| `can_io.h` | Frame decode, read/write requests, read-back after a write, clock/date writes, RX/TX frame observers (`addCanObservers()`) | signal_route, mqtt_publish |
+| `can_debug.h` | Raw CAN frame stream over MQTT (`<root>/can_debug/…`) | can_io, can_frame_queue, mqtt_publish |
+| `can_bridge.h` | Raw CAN frames as Home Assistant events over the native API (`can_bridge.yaml`) | can_io, can_frame_queue |
 | `paced_writes.h` | Paced write queue for SG Ready and the time programs | can_io |
 | `discovery.h` | HA device blocks, default entity IDs, discovery of raw signals and calculated sensors | signal_route, mqtt_publish |
 | `bus_scan.h` | Bus scan of one CAN member | can_io, mqtt_publish |

@@ -41,6 +41,7 @@
 #include "mqtt_publish.h"
 #include "can_io.h"
 #include "can_debug.h"
+#include "can_bridge.h"
 #include "paced_writes.h"
 #include "discovery.h"
 #include "bus_scan.h"
@@ -448,7 +449,7 @@ void updateSensor(const CanMember &cm, const ElsterIndex *ei, const std::string 
 
 void processAndUpdate(uint32_t can_id, const std::vector<uint8_t> &msg)
 {
-    // Raw frame stream (can_debug.h): every frame, before the filters below
+    // Raw frame outputs (can_debug.h, can_bridge.h): every frame, before the filters below
     notifyCanRx(can_id, msg);
     // processCanMessage() leaves the member unset for short frames
     if (msg.size() < 7) return;

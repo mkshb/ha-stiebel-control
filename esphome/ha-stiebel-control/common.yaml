@@ -76,8 +76,10 @@ esphome:
     - wpm_status_word.h
     - signal_route.h
     - mqtt_publish.h
+    - can_frame_queue.h
     - can_io.h
     - can_debug.h
+    - can_bridge.h
     - paced_writes.h
     - discovery.h
     - bus_scan.h

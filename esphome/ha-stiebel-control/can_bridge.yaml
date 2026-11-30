@@ -1,0 +1,40 @@
+#
+#  Optional package: raw CAN frames to Home Assistant over the native ESPHome API (can_bridge.h).
+#
+#  Fires the Home Assistant event "esphome.elster_can_frames" once per second while the API is
+#  connected, with every received and sent frame since the last event (up to 64):
+#    {"device_id": "<HA device of this ESP>", "frames": "[{\"t\":...,\"id\":\"0x180\",\"d\":\"...\",\"tx\":false},...]"}
+#  For a Home Assistant integration that decodes the bus itself. The MQTT entities of this
+#  firmware are not affected. Needs no MQTT and no "Allow the device to perform Home Assistant
+#  actions" option (events are always allowed).
+#
+#  Home Assistant stores every event in its database unless excluded; add to configuration.yaml:
+#    recorder:
+#      exclude:
+#        event_types:
+#          - esphome.elster_can_frames
+#
+#  Usage — list it AFTER the base package in heatingpump.yaml:
+#    packages:
+#      ...
+#      base: !include ha-stiebel-control/common.yaml
+#      can_bridge: !include ha-stiebel-control/can_bridge.yaml
+#
+
+esphome:
+  build_flags:
+    - "-DHA_CAN_BRIDGE_true"
+
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            and:
+              - api.connected:
+              - lambda: return canBridgeHasFrames();
+          then:
+            - homeassistant.event:
+                event: esphome.elster_can_frames
+                data:
+                  frames: !lambda return canBridgeTakeBatch();

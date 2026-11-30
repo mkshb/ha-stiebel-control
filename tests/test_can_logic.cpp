@@ -1667,8 +1667,109 @@ TEST_CASE("writeSignal: et_betriebsart with valid German string is sent", "[can]
     CHECK(fake_can().sent.size() == 1);
 }
 
-#ifdef HA_CAN_DEBUG_true
-// Frame observers (can_io.h) and the raw frame stream (can_debug.h).
+namespace {
+[[maybe_unused]] size_t countFrames(const std::vector<std::string>& batches) {
+    size_t n = 0;
+    for (const auto& b : batches)
+        for (size_t p = b.find("\"id\""); p != std::string::npos; p = b.find("\"id\"", p + 1)) n++;
+    return n;
+}
+}  // namespace
+
+// Shared frame queue of the raw frame outputs (can_frame_queue.h), pure C++.
+// Expected JSON from the documented stream format (docs/CONFIGURATION.md "CAN frame stream"):
+// t = ms, id = 11-bit CAN id as 0x%03x, d = data bytes as lower-case hex, tx = sent by this node.
+TEST_CASE("CanFrameQueue: JSON of the queued frames, oldest first, removed only by consume()", "[can_frame_queue]") {
+    CanFrameRecord store[4];
+    CanFrameQueue q;
+    q.attach(store, 4);
+    CHECK(q.push(5, 0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00}, false));
+    CHECK(q.push(7, 0x680, {0x91, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00}, true));
+    char out[256];
+    CHECK(q.formatJson(out, sizeof(out), 10) == 2);
+    CHECK(std::string(out) ==
+          "[{\"t\":5,\"id\":\"0x180\",\"d\":\"3100fa000c0000\",\"tx\":false},"
+          "{\"t\":7,\"id\":\"0x680\",\"d\":\"91000500000000\",\"tx\":true}]");
+    CHECK(q.count == 2);
+    q.consume(1);
+    CHECK(q.formatJson(out, sizeof(out), 10) == 1);
+    CHECK(std::string(out) == "[{\"t\":7,\"id\":\"0x680\",\"d\":\"91000500000000\",\"tx\":true}]");
+    q.consume(5);  // more than queued: empties the queue
+    CHECK(q.count == 0);
+    CHECK(q.formatJson(out, sizeof(out), 10) == 0);
+    CHECK(std::string(out) == "[]");
+}
+
+TEST_CASE("CanFrameQueue: 11-bit id, at most 8 data bytes, short frames as sent", "[can_frame_queue]") {
+    CanFrameRecord store[4];
+    CanFrameQueue q;
+    q.attach(store, 4);
+    q.push(1, 0x0e80, {0x32, 0x00}, false);  // bits above 11 are not part of a standard id
+    q.push(2, 0x180, {1, 2, 3, 4, 5, 6, 7, 8, 9}, false);
+    char out[256];
+    REQUIRE(q.formatJson(out, sizeof(out), 10) == 2);
+    CHECK(std::string(out) ==
+          "[{\"t\":1,\"id\":\"0x680\",\"d\":\"3200\",\"tx\":false},"
+          "{\"t\":2,\"id\":\"0x180\",\"d\":\"0102030405060708\",\"tx\":false}]");
+}
+
+TEST_CASE("CanFrameQueue: full queue keeps the older frames and counts the dropped ones", "[can_frame_queue]") {
+    CanFrameRecord store[2];
+    CanFrameQueue q;
+    q.attach(store, 2);
+    CHECK(q.push(1, 0x180, {0x01}, false));
+    CHECK(q.push(2, 0x180, {0x02}, false));
+    CHECK_FALSE(q.push(3, 0x180, {0x03}, false));
+    CHECK(q.count == 2);
+    CHECK(q.dropped == 1);
+    q.consume(1);
+    CHECK(q.push(4, 0x180, {0x04}, false));  // wraps around the end of the storage
+    char out[256];
+    REQUIRE(q.formatJson(out, sizeof(out), 10) == 2);
+    CHECK(std::string(out) ==
+          "[{\"t\":2,\"id\":\"0x180\",\"d\":\"02\",\"tx\":false},"
+          "{\"t\":4,\"id\":\"0x180\",\"d\":\"04\",\"tx\":false}]");
+    q.clear();
+    CHECK(q.count == 0);
+    CHECK(q.dropped == 0);
+}
+
+TEST_CASE("CanFrameQueue: without storage nothing is queued", "[can_frame_queue]") {
+    CanFrameQueue q;
+    CHECK_FALSE(q.push(1, 0x180, {0x01}, false));
+    CHECK(q.count == 0);
+    q.consume(1);
+    CHECK(q.count == 0);
+    q.attach(nullptr, 4);  // a size without storage is no storage
+    CHECK(q.capacity == 0);
+    CHECK_FALSE(q.push(1, 0x180, {0x01}, false));
+    CHECK(q.dropped == 0);  // nothing was dropped: there is no queue
+}
+
+TEST_CASE("CanFrameQueue: a batch holds only the frames that fit into the buffer", "[can_frame_queue]") {
+    CanFrameRecord store[4];
+    CanFrameQueue q;
+    q.attach(store, 4);
+    q.push(5, 0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00}, false);
+    q.push(7, 0x680, {0x91, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00}, true);
+    // The first frame is 52 characters: room for it and "]\0", not for the second one
+    char out[60];
+    CHECK(q.formatJson(out, sizeof(out), 10) == 1);
+    CHECK(std::string(out) == "[{\"t\":5,\"id\":\"0x180\",\"d\":\"3100fa000c0000\",\"tx\":false}]");
+    // "[" + 52 characters + "]\0" need 55 bytes
+    CHECK(q.formatJson(out, 55, 10) == 1);
+    CHECK(q.formatJson(out, 54, 10) == 0);
+    CHECK(std::string(out) == "[]");
+    CHECK(q.formatJson(out, sizeof(out), 0) == 0);  // maxFrames 0
+    CHECK(std::string(out) == "[]");
+    char tiny[3] = {'x', 'x', 'G'};
+    CHECK(q.formatJson(tiny, 2, 10) == 0);  // no room even for "[]"
+    CHECK(tiny[2] == 'G');                  // nothing written past the buffer
+    CHECK(q.formatJson(nullptr, 60, 10) == 0);
+}
+
+#ifdef HA_CAN_OBSERVERS
+// Frame observers (can_io.h).
 // Expected bytes from the Elster frame layout: read request to MANAGER 0x480 = {0x91, 0x00, ...}
 // (see generate_read_id tests), short form for index <= 0xff, long form 0xFA <hi> <lo> above;
 // a write to MANAGER starts with 0x90 0x00 (generate_write_id). Sender of our frames: PC 0x680.
@@ -1677,42 +1778,79 @@ struct TxRecord { uint32_t id; std::vector<uint8_t> data; };
 std::vector<TxRecord>& txRecords() { static std::vector<TxRecord> r; return r; }
 void recordTx(uint32_t canId, const std::vector<uint8_t>& data) { txRecords().push_back({canId, data}); }
 
-// Swaps an observer for the test and restores it (can_debug.h installs its own at startup)
+// Puts an observer into a slot for the test and restores the slot. The outputs register at
+// startup; the last slot stays free for the tests.
 struct ObserverSwap {
     CanFrameObserver& slot;
     CanFrameObserver saved;
     ObserverSwap(CanFrameObserver& s, CanFrameObserver o) : slot(s), saved(s) { slot = o; }
     ~ObserverSwap() { slot = saved; }
 };
+CanFrameObserver& spareRx() { return canRxObservers[CAN_OBSERVER_SLOTS - 1]; }
+CanFrameObserver& spareTx() { return canTxObservers[CAN_OBSERVER_SLOTS - 1]; }
 
-std::vector<std::string> canDebugBatches() {
-    std::vector<std::string> out;
-    for (const auto& m : mqtt_client_instance().messages)
-        if (m.topic == HA_TOPIC_ROOT "/can_debug/frames") out.push_back(m.payload);
-    return out;
-}
-
-size_t countFrames(const std::vector<std::string>& batches) {
-    size_t n = 0;
-    for (const auto& b : batches)
-        for (size_t p = b.find("\"id\""); p != std::string::npos; p = b.find("\"id\"", p + 1)) n++;
-    return n;
-}
-
-void canDebugReset() {
-    canDebugCommand("off");
-    canDebugStatePending = false;
-    mqtt_client_instance().messages.clear();
-    mqtt_client_instance().connected = true;
-    fake_can().sent.clear();
-}
+// Saves all slots, empties them, restores them at the end of the test
+struct ObserversCleared {
+    CanFrameObserver rx[CAN_OBSERVER_SLOTS];
+    CanFrameObserver tx[CAN_OBSERVER_SLOTS];
+    ObserversCleared() {
+        for (size_t i = 0; i < CAN_OBSERVER_SLOTS; i++) {
+            rx[i] = canRxObservers[i];
+            tx[i] = canTxObservers[i];
+            canRxObservers[i] = nullptr;
+            canTxObservers[i] = nullptr;
+        }
+    }
+    ~ObserversCleared() {
+        for (size_t i = 0; i < CAN_OBSERVER_SLOTS; i++) {
+            canRxObservers[i] = rx[i];
+            canTxObservers[i] = tx[i];
+        }
+    }
+};
 }  // namespace
+
+TEST_CASE("addCanObservers: every built-in output registered, the last slot is free", "[can]") {
+    size_t used = 0;
+    for (size_t i = 0; i < CAN_OBSERVER_SLOTS; i++)
+        if (canRxObservers[i] != nullptr) used++;
+#if defined(HA_CAN_DEBUG_true) && defined(HA_CAN_BRIDGE_true)
+    CHECK(used == 2);
+#else
+    CHECK(used == 1);
+#endif
+    CHECK(spareRx() == nullptr);
+    CHECK(spareTx() == nullptr);
+}
+
+TEST_CASE("addCanObservers: fills the first free slot, refuses when all are taken", "[can]") {
+    ObserversCleared cleared;
+    CHECK(addCanObservers(recordTx, nullptr));
+    CHECK(canRxObservers[0] == recordTx);
+    CHECK(canTxObservers[0] == nullptr);
+    CHECK(addCanObservers(nullptr, recordTx));
+    CHECK(canRxObservers[1] == nullptr);
+    CHECK(canTxObservers[1] == recordTx);
+    for (size_t i = 2; i < CAN_OBSERVER_SLOTS; i++) CHECK(addCanObservers(recordTx, recordTx));
+    CHECK_FALSE(addCanObservers(recordTx, recordTx));
+}
+
+TEST_CASE("frame observers: every registered observer sees the frame", "[can]") {
+    ObserversCleared cleared;
+    txRecords().clear();
+    addCanObservers(recordTx, recordTx);
+    addCanObservers(recordTx, nullptr);
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    CHECK(txRecords().size() == 2);
+    readSignalRaw(&CanMembers[cm_manager], 0x0005, "T");
+    CHECK(txRecords().size() == 3);
+}
 
 TEST_CASE("canTxObserver: reports read requests with sender id and frame bytes", "[can]") {
     txRecords().clear();
     fake_can().sent.clear();
     {
-        ObserverSwap swap(canTxObserver, recordTx);
+        ObserverSwap swap(spareTx(), recordTx);
         readSignalRaw(&CanMembers[cm_manager], 0x0005, "T");
         readSignalRaw(&CanMembers[cm_manager], 0x0a20, "T");
     }
@@ -1729,7 +1867,7 @@ TEST_CASE("canTxObserver: reports writes, MANAGER write id 0x90 0x00", "[can]") 
     txRecords().clear();
     fake_can().sent.clear();
     {
-        ObserverSwap swap(canTxObserver, recordTx);
+        ObserverSwap swap(spareTx(), recordTx);
         const char* value = LNAME_OPT_AUTOMATIK;
         writeSignal(&CanMembers[cm_manager], "PROGRAMMSCHALTER", value);
     }
@@ -1743,7 +1881,7 @@ TEST_CASE("canTxObserver: reports writes, MANAGER write id 0x90 0x00", "[can]") 
 
 TEST_CASE("canRxObserver: sees every received frame, also those processAndUpdate() drops", "[can]") {
     txRecords().clear();
-    ObserverSwap swap(canRxObserver, recordTx);
+    ObserverSwap swap(spareRx(), recordTx);
     // Read request of another node (type 1) and a short frame: both filtered out after the hook
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     processAndUpdate(0x180, {0x32, 0x00});
@@ -1753,23 +1891,42 @@ TEST_CASE("canRxObserver: sees every received frame, also those processAndUpdate
     CHECK(txRecords()[1].data == std::vector<uint8_t>{0x32, 0x00});
 }
 
-TEST_CASE("frame observers: nullptr reports nothing, frame is still sent", "[can]") {
+TEST_CASE("frame observers: none registered, frame is still sent", "[can]") {
     txRecords().clear();
     fake_can().sent.clear();
-    ObserverSwap tx(canTxObserver, nullptr);
-    ObserverSwap rx(canRxObserver, nullptr);
+    ObserversCleared cleared;
     readSignalRaw(&CanMembers[cm_manager], 0x0005, "T");
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     CHECK(fake_can().sent.size() == 1);
     CHECK(txRecords().empty());
 }
+#endif  // HA_CAN_OBSERVERS
+
+#ifdef HA_CAN_DEBUG_true
+// Raw frame stream over MQTT (can_debug.h)
+namespace {
+std::vector<std::string> canDebugBatches() {
+    std::vector<std::string> out;
+    for (const auto& m : mqtt_client_instance().messages)
+        if (m.topic == HA_TOPIC_ROOT "/can_debug/frames") out.push_back(m.payload);
+    return out;
+}
+
+void canDebugReset() {
+    canDebugCommand("off");
+    canDebugStatePending = false;
+    mqtt_client_instance().messages.clear();
+    mqtt_client_instance().connected = true;
+    fake_can().sent.clear();
+}
+}  // namespace
 
 TEST_CASE("can_debug: off by default, nothing queued or published", "[can_debug]") {
     canDebugReset();
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     readSignalRaw(&CanMembers[cm_manager], 0x0005, "T");
     canDebugStep();
-    CHECK(canDebugCount == 0);
+    CHECK(canDebugFrames.count == 0);
     CHECK(canDebugBatches().empty());
 }
 
@@ -1787,7 +1944,7 @@ TEST_CASE("can_debug: on streams RX and TX frames as JSON, oldest first", "[can_
     CHECK(batches[0] ==
           "[{\"t\":5,\"id\":\"0x180\",\"d\":\"3100fa000c0000\",\"tx\":false},"
           "{\"t\":7,\"id\":\"0x680\",\"d\":\"91000500000000\",\"tx\":true}]");
-    CHECK(canDebugCount == 0);
+    CHECK(canDebugFrames.count == 0);
     fake_millis() = 0;
     canDebugReset();
 }
@@ -1833,11 +1990,11 @@ TEST_CASE("can_debug: memory only while on", "[can_debug]") {
     CHECK(canDebugBuf == nullptr);
     canDebugCommand("on");
     REQUIRE(canDebugQueue != nullptr);
-    const CanDebugFrame* first = canDebugQueue;
+    const CanFrameRecord* first = canDebugQueue;
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     canDebugCommand("on");   // again: same memory, empty queue
     CHECK(canDebugQueue == first);
-    CHECK(canDebugCount == 0);
+    CHECK(canDebugFrames.count == 0);
     canDebugCommand("off");
     CHECK(canDebugQueue == nullptr);
     CHECK(canDebugBuf == nullptr);
@@ -1849,8 +2006,8 @@ TEST_CASE("can_debug: full queue drops new frames and counts them", "[can_debug]
     canDebugCommand("on");
     for (size_t i = 0; i < CAN_DEBUG_QUEUE + 10; i++)
         processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
-    CHECK(canDebugCount == CAN_DEBUG_QUEUE);
-    CHECK(canDebugDropped == 10);
+    CHECK(canDebugFrames.count == CAN_DEBUG_QUEUE);
+    CHECK(canDebugFrames.dropped == 10);
     for (int i = 0; i < 20; i++) canDebugStep();
     CHECK(countFrames(canDebugBatches()) == CAN_DEBUG_QUEUE);
     canDebugReset();
@@ -1862,11 +2019,11 @@ TEST_CASE("can_debug: frames stay queued while MQTT is disconnected", "[can_debu
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     mqtt_client_instance().connected = false;
     canDebugStep();
-    CHECK(canDebugCount == 1);
+    CHECK(canDebugFrames.count == 1);
     mqtt_client_instance().connected = true;
     canDebugStep();
     CHECK(countFrames(canDebugBatches()) == 1);
-    CHECK(canDebugCount == 0);
+    CHECK(canDebugFrames.count == 0);
     canDebugReset();
 }
 #else  // HA_CAN_DEBUG_true not set (default): stream and observers are not built in
@@ -1881,6 +2038,81 @@ TEST_CASE("can_debug: built without the stream, command and step do nothing", "[
     CHECK(mqttFindPayload("can_debug/").empty());
 }
 #endif  // HA_CAN_DEBUG_true
+
+#ifdef HA_CAN_BRIDGE_true
+// Home Assistant event bridge (can_bridge.h): the same JSON form as the MQTT stream,
+// one batch of at most CAN_BRIDGE_BATCH frames per event (can_bridge.yaml).
+namespace {
+void canBridgeReset() {
+    canBridgeFrames.clear();
+    canBridgeDroppedLogged = 0;
+    fake_can().sent.clear();
+}
+}  // namespace
+
+TEST_CASE("can_bridge: RX and TX frames as JSON, oldest first, taken out of the queue", "[can_bridge]") {
+    canBridgeReset();
+    CHECK_FALSE(canBridgeHasFrames());
+    fake_millis() = 5;
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    fake_millis() = 7;
+    readSignalRaw(&CanMembers[cm_manager], 0x0005, "T");
+    CHECK(canBridgeHasFrames());
+    CHECK(canBridgeTakeBatch() ==
+          "[{\"t\":5,\"id\":\"0x180\",\"d\":\"3100fa000c0000\",\"tx\":false},"
+          "{\"t\":7,\"id\":\"0x680\",\"d\":\"91000500000000\",\"tx\":true}]");
+    CHECK_FALSE(canBridgeHasFrames());
+    CHECK(canBridgeTakeBatch() == "[]");
+    fake_millis() = 0;
+}
+
+TEST_CASE("can_bridge: at most CAN_BRIDGE_BATCH frames per event", "[can_bridge]") {
+    canBridgeReset();
+    for (size_t i = 0; i < CAN_BRIDGE_QUEUE; i++)
+        processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    CHECK(countFrames({canBridgeTakeBatch()}) == CAN_BRIDGE_BATCH);
+    CHECK(canBridgeFrames.count == CAN_BRIDGE_QUEUE - CAN_BRIDGE_BATCH);
+    std::vector<std::string> batches;
+    while (canBridgeHasFrames()) batches.push_back(canBridgeTakeBatch());
+    CHECK(batches.size() == (CAN_BRIDGE_QUEUE - CAN_BRIDGE_BATCH + CAN_BRIDGE_BATCH - 1) / CAN_BRIDGE_BATCH);
+    CHECK(countFrames(batches) == CAN_BRIDGE_QUEUE - CAN_BRIDGE_BATCH);
+}
+
+TEST_CASE("can_bridge: full queue keeps the older frames and counts the dropped ones", "[can_bridge]") {
+    canBridgeReset();
+    fake_millis() = 1;
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    fake_millis() = 2;
+    for (size_t i = 0; i < CAN_BRIDGE_QUEUE + 9; i++)
+        processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    CHECK(canBridgeFrames.count == CAN_BRIDGE_QUEUE);
+    CHECK(canBridgeFrames.dropped == 10);
+    CHECK(canBridgeTakeBatch().rfind("[{\"t\":1,", 0) == 0);
+    CHECK(canBridgeDroppedLogged == 10);
+    fake_millis() = 0;
+}
+
+#ifdef HA_CAN_DEBUG_true
+TEST_CASE("can_bridge: runs next to the MQTT stream, both get every frame", "[can_bridge]") {
+    canBridgeReset();
+    canDebugReset();
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});  // stream off
+    CHECK(canBridgeFrames.count == 1);
+    canDebugCommand("on");
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    CHECK(canBridgeFrames.count == 2);
+    CHECK(canDebugFrames.count == 1);
+    canDebugCommand("off");
+    canDebugReset();
+}
+#endif
+#else   // HA_CAN_BRIDGE_true not set (default): no bridge
+TEST_CASE("can_bridge: built without the bridge, nothing to take", "[can_bridge]") {
+    processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
+    CHECK_FALSE(canBridgeHasFrames());
+    CHECK(canBridgeTakeBatch() == "[]");
+}
+#endif  // HA_CAN_BRIDGE_true
 
 TEST_CASE("i18n: sgReadyOptions contains 4 non-empty entries", "[i18n]") {
     for (size_t i = 0; i < 4; ++i)

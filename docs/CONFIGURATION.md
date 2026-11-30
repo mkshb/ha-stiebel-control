@@ -563,6 +563,43 @@ mosquitto_sub -h BROKER -u USER -P PASS -t heatingpump/can_debug/frames > frames
 mosquitto_pub -h BROKER -u USER -P PASS -t heatingpump/can_debug/set -m off
 ```
 
+## Home Assistant event bridge
+
+Sends every raw frame to Home Assistant over the native ESPHome API, for a Home Assistant
+integration that decodes the bus itself (next to or instead of the MQTT entities of this firmware).
+Opt-in: list the package after the base package.
+
+```yaml
+packages:
+  ...
+  base: !include ha-stiebel-control/common.yaml
+  can_bridge: !include ha-stiebel-control/can_bridge.yaml
+```
+
+Once per second, while Home Assistant is connected to the API, the firmware fires the event
+`esphome.elster_can_frames` with every received and sent frame since the last event (up to 64):
+
+```json
+{"device_id": "<HA device of the ESP>", "frames": "[{\"t\":123456,\"id\":\"0x180\",\"d\":\"9200fa000c0123\",\"tx\":false},…]"}
+```
+
+`frames` is a JSON array in a string, with the fields of the [CAN frame stream](#can-frame-stream-bus-analysis).
+Home Assistant adds `device_id`. The ESP must be added to Home Assistant with the ESPHome
+integration; events need no "Allow the device to perform Home Assistant actions".
+
+Home Assistant stores every event in its database unless the event type is excluded:
+
+```yaml
+recorder:
+  exclude:
+    event_types:
+      - esphome.elster_can_frames
+```
+
+The bridge runs whenever the package is installed (no on/off command) and works next to the MQTT
+stream. RAM: a static queue of 256 frames × 16 bytes. While the API is disconnected it keeps the
+oldest 256 frames and drops newer ones; the log shows how many.
+
 ## Polling back-off
 
 A signal answering `-255` (not available on this model) creates no HA entity until it has

@@ -26,9 +26,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - WPL9: the WPM's own hot water efficiency, "Effizienz Warmwasser Tag (WPM)" (`0x5021`) and
   "Effizienz Warmwasser Jahr (WPM)" (`0x5022`) on the MANAGER, next to the heating efficiency
   `0x501d`/`0x501e`. Found in a bus capture where the WPM writes both to its display.
-- Frame observers `canRxObserver`/`canTxObserver` in `can_io.h`: raw frames before any filter of
-  `processAndUpdate()` and after every `send_data()`. Used by `can_debug.h`; compiled in only with
-  `can_debug: "true"`, otherwise empty inline hooks.
+- Raw CAN frames to Home Assistant over the native ESPHome API (`can_bridge.h`), for an
+  integration that decodes the bus itself: the optional package `can_bridge.yaml` fires the event
+  `esphome.elster_can_frames` once per second while the API is connected, with every received and
+  sent frame since the last event in the JSON form of the MQTT stream. Needs no MQTT; the MQTT
+  entities are not affected. Add `esphome.elster_can_frames` to `recorder: exclude: event_types:`
+  in Home Assistant, otherwise every event is stored. See docs/CONFIGURATION.md "Home Assistant
+  event bridge" and ADR-0005.
+- Frame observers in `can_io.h`: raw frames before any filter of `processAndUpdate()` and after
+  every `send_data()`. The raw frame outputs (`can_debug.h`, `can_bridge.h`) register with
+  `addCanObservers()`; their queue and JSON form are shared (`can_frame_queue.h`). Compiled in only
+  with one of the outputs, otherwise empty inline hooks.
 
 ### Changed
 

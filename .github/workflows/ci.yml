@@ -36,7 +36,11 @@ jobs:
           COUNT=$(./tests/run_tests --reporter compact 2>&1 | grep -c "passed")
           echo "Test assertions passing: $COUNT"
 
-      - name: Build and run tests without the CAN frame stream (default firmware)
+      - name: Build and run tests without the raw frame outputs (default firmware)
+        if: matrix.model == 'test_model'
+        run: make test CAN_DEBUG_TEST_FLAGS= CAN_BRIDGE_TEST_FLAGS=
+
+      - name: Build and run tests with the event bridge only (can_bridge.yaml, can_debug "false")
         if: matrix.model == 'test_model'
         run: make test CAN_DEBUG_TEST_FLAGS=
 

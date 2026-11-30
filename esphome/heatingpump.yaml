@@ -30,6 +30,9 @@ packages:
   sensors: !include ha-stiebel-control/wpl13e.yaml
   # Optional: drop the captive portal and fallback hotspot (saves flash, Wi-Fi only via secrets.yaml)
   # no_captive_portal: !include ha-stiebel-control/no_captive_portal.yaml
+  # Optional: raw CAN frames as Home Assistant events for an integration that decodes the bus
+  # itself (docs/CONFIGURATION.md "Home Assistant event bridge")
+  # can_bridge: !include ha-stiebel-control/can_bridge.yaml
 
 # ============================================================================
 # Classic ESP32 (esp32dev, e.g. ESP32-WROOM DevKit) with MCP2515 SPI CAN (Legacy)

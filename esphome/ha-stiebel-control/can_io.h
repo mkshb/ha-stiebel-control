@@ -29,20 +29,40 @@ static constexpr size_t ELSTER_VALUE_BUF_SIZE = 32;
 static bool disableCanRequests = false;
 
 // Observers for the raw frames on the bus: every received frame (processAndUpdate(), before
-// any filter) and every frame this node sends (after send_data()). can_debug.h installs them
-// at static initialisation, like the device limit hooks of writables.h (#79); nullptr = none.
-// Opt-in: only with substitution can_debug: "true" (-DHA_CAN_DEBUG_true); otherwise both are no-ops.
-#ifdef HA_CAN_DEBUG_true
+// any filter) and every frame this node sends (after send_data()). The raw frame outputs
+// register with addCanObservers() at static initialisation, like the device limit hooks of
+// writables.h (#79): the MQTT stream (can_debug.h, substitution can_debug: "true") and the Home
+// Assistant event bridge (can_bridge.h, package can_bridge.yaml). Without either output the
+// hooks are empty inline functions.
+#if defined(HA_CAN_DEBUG_true) || defined(HA_CAN_BRIDGE_true)
+#define HA_CAN_OBSERVERS 1
 using CanFrameObserver = void (*)(uint32_t canId, const std::vector<uint8_t>& data);
-static CanFrameObserver canRxObserver = nullptr;
-static CanFrameObserver canTxObserver = nullptr;
+// One per output plus a spare one (the tests use it)
+static constexpr size_t CAN_OBSERVER_SLOTS = 3;
+static CanFrameObserver canRxObservers[CAN_OBSERVER_SLOTS] = {};
+static CanFrameObserver canTxObservers[CAN_OBSERVER_SLOTS] = {};
+
+// Registers a pair of observers in the first free slot (nullptr = not interested in that
+// direction). Returns false when all slots are taken.
+inline bool addCanObservers(CanFrameObserver rx, CanFrameObserver tx) {
+    for (size_t i = 0; i < CAN_OBSERVER_SLOTS; i++) {
+        if (canRxObservers[i] == nullptr && canTxObservers[i] == nullptr) {
+            canRxObservers[i] = rx;
+            canTxObservers[i] = tx;
+            return true;
+        }
+    }
+    return false;
+}
 
 inline void notifyCanRx(uint32_t canId, const std::vector<uint8_t>& data) {
-    if (canRxObserver) canRxObserver(canId, data);
+    for (CanFrameObserver o : canRxObservers)
+        if (o) o(canId, data);
 }
 
 inline void notifyCanTx(uint32_t canId, const std::vector<uint8_t>& data) {
-    if (canTxObserver) canTxObserver(canId, data);
+    for (CanFrameObserver o : canTxObservers)
+        if (o) o(canId, data);
 }
 #else
 inline void notifyCanRx(uint32_t, const std::vector<uint8_t>&) {}
