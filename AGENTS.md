@@ -198,7 +198,7 @@ above it. The shared configuration is only the build flags, `config.h` (`HA_TOPI
 | `can_frame_queue.h` | `CanFrameQueue`: ring buffer of raw frames and their JSON form (pure C++) |
 | `can_io.h` | frame decode (`processCanMessage()`), `readSignal()`/`writeSignal()`, read-back queue, `disableCanRequests`, frame observers (`addCanObservers()`), clock/date writes |
 | `can_debug.h` | raw CAN frame stream over MQTT (`canDebugCommand()`, `canDebugStep()`), opt-in via `can_debug: "true"` (stream off by default) |
-| `can_bridge.h` | raw CAN frames as HA events over the native API (`canBridgeHasFrames()`, `canBridgeTakeBatch()`), opt-in via the package `can_bridge.yaml` |
+| `can_bridge.h` | raw CAN frames as HA events over the native API (`canBridgeHasFrames()`, `canBridgeTakeBatch()`), read requests from HA (`canBridgeRequestRead()`, `canBridgeReadStep()`), opt-in via the package `can_bridge.yaml` |
 | `paced_writes.h` | `queuePacedWrite()`/`pacedWriteStep()`: one write at a time, checked by read-back |
 | `discovery.h` | device blocks (`HA_MAIN_DEVICE_JSON`, `memberDeviceJson()`), `defaultEntityIdJson()`, discovery of raw signals and calculated sensors |
 | `bus_scan.h` | bus scan (`startScan()`, `scanStep()`, `handleScanFrame()`) |

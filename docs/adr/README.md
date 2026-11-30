@@ -16,3 +16,4 @@ numbered in order, written from `template.md`. When to write one: `AGENTS.md`.
 | [0003](0003-firmware-modules-in-a-strict-include-order.md) | Firmware modules in a strict include order | Accepted |
 | [0004](0004-project-scope-in-docs-scope.md) | Project scope in docs/SCOPE.md | Accepted |
 | [0005](0005-raw-can-frames-as-home-assistant-events.md) | Raw CAN frames as Home Assistant events over the native API | Accepted |
+| [0006](0006-read-requests-from-home-assistant-over-the-bridge.md) | Read requests from Home Assistant over the event bridge | Accepted |

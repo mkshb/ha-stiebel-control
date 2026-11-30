@@ -2092,6 +2092,85 @@ TEST_CASE("can_bridge: full queue keeps the older frames and counts the dropped 
     fake_millis() = 0;
 }
 
+// Way back, read requests only (API action elster_read). Expected frames from the Elster layout
+// (see generate_read_id tests): sender PC 0x680, data[0] = ((id & 0x780) >> 3) + 1 (type 1 = read),
+// data[1] = id & 0x7f; short form for index <= 0xff, long form 0xFA <hi> <lo> above. The KESSEL
+// request matches the recorded WPL 09 frame 0x680 "3100fa01d60000".
+namespace {
+void canBridgeReadsReset() {
+    canBridgeReadHead = 0;
+    canBridgeReadCount = 0;
+    disableCanRequests = false;
+    fake_can().sent.clear();
+}
+}  // namespace
+
+TEST_CASE("can_bridge read: queued requests go out one per step as read frames", "[can_bridge]") {
+    canBridgeReadsReset();
+    CHECK(canBridgeRequestRead(0x480, 0x0005));
+    CHECK(canBridgeRequestRead(0x180, 0x01d6));
+    CHECK(fake_can().sent.empty());  // nothing before the step
+    canBridgeReadStep();
+    REQUIRE(fake_can().sent.size() == 1);
+    CHECK(fake_can().sent[0] == std::vector<uint8_t>{0x91, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00});
+    canBridgeReadStep();
+    REQUIRE(fake_can().sent.size() == 2);
+    CHECK(fake_can().sent[1] == std::vector<uint8_t>{0x31, 0x00, 0xFA, 0x01, 0xD6, 0x00, 0x00});
+    canBridgeReadStep();  // queue empty
+    CHECK(fake_can().sent.size() == 2);
+}
+
+TEST_CASE("can_bridge read: the frames sent show up in the event stream as tx", "[can_bridge]") {
+    canBridgeReadsReset();
+    canBridgeReset();
+    fake_millis() = 9;
+    canBridgeRequestRead(0x480, 0x0005);
+    canBridgeReadStep();
+    CHECK(canBridgeTakeBatch() == "[{\"t\":9,\"id\":\"0x680\",\"d\":\"91000500000000\",\"tx\":true}]");
+    fake_millis() = 0;
+}
+
+TEST_CASE("can_bridge read: refuses unknown members, this node and indices out of range", "[can_bridge]") {
+    canBridgeReadsReset();
+    CHECK_FALSE(canBridgeRequestRead(0x123, 0x0005));
+    CHECK_FALSE(canBridgeRequestRead(0x680, 0x0005));  // PC = this node
+    CHECK_FALSE(canBridgeRequestRead(0x480, -1));
+    CHECK_FALSE(canBridgeRequestRead(0x480, 0x10000));
+    CHECK(canBridgeRequestRead(0x480, 0xFFFF));
+    CHECK(canBridgeReadCount == 1);
+}
+
+TEST_CASE("can_bridge read: a request already queued is not sent twice", "[can_bridge]") {
+    canBridgeReadsReset();
+    CHECK(canBridgeRequestRead(0x480, 0x0005));
+    CHECK(canBridgeRequestRead(0x480, 0x0005));
+    CHECK(canBridgeRequestRead(0x180, 0x0005));  // same index, other member
+    CHECK(canBridgeReadCount == 2);
+}
+
+TEST_CASE("can_bridge read: a full queue refuses further requests", "[can_bridge]") {
+    canBridgeReadsReset();
+    for (int i = 0; i < static_cast<int>(CAN_BRIDGE_READ_QUEUE); i++) CHECK(canBridgeRequestRead(0x480, i));
+    CHECK_FALSE(canBridgeRequestRead(0x480, 0x4000));
+    for (size_t i = 0; i < CAN_BRIDGE_READ_QUEUE; i++) canBridgeReadStep();
+    CHECK(fake_can().sent.size() == CAN_BRIDGE_READ_QUEUE);
+    CHECK(fake_can().sent.back() == std::vector<uint8_t>{0x91, 0x00, 0x7F, 0x00, 0x00, 0x00, 0x00});
+    CHECK(canBridgeRequestRead(0x480, 0x4000));  // room again, the ring wraps
+    canBridgeReadStep();
+    CHECK(fake_can().sent.back() == std::vector<uint8_t>{0x91, 0x00, 0xFA, 0x40, 0x00, 0x00, 0x00});
+}
+
+TEST_CASE("can_bridge read: passive mode sends nothing", "[can_bridge]") {
+    canBridgeReadsReset();
+    CHECK(canBridgeRequestRead(0x480, 0x0005));
+    disableCanRequests = true;
+    CHECK_FALSE(canBridgeRequestRead(0x480, 0x0006));
+    canBridgeReadStep();
+    CHECK(fake_can().sent.empty());
+    CHECK(canBridgeReadCount == 0);  // dropped, not sent later
+    canBridgeReadsReset();
+}
+
 #ifdef HA_CAN_DEBUG_true
 TEST_CASE("can_bridge: runs next to the MQTT stream, both get every frame", "[can_bridge]") {
     canBridgeReset();
@@ -2107,10 +2186,14 @@ TEST_CASE("can_bridge: runs next to the MQTT stream, both get every frame", "[ca
 }
 #endif
 #else   // HA_CAN_BRIDGE_true not set (default): no bridge
-TEST_CASE("can_bridge: built without the bridge, nothing to take", "[can_bridge]") {
+TEST_CASE("can_bridge: built without the bridge, nothing to take, no reads", "[can_bridge]") {
     processAndUpdate(0x180, {0x31, 0x00, 0xFA, 0x00, 0x0C, 0x00, 0x00});
     CHECK_FALSE(canBridgeHasFrames());
     CHECK(canBridgeTakeBatch() == "[]");
+    fake_can().sent.clear();
+    CHECK_FALSE(canBridgeRequestRead(0x480, 0x0005));
+    canBridgeReadStep();
+    CHECK(fake_can().sent.empty());
 }
 #endif  // HA_CAN_BRIDGE_true
 

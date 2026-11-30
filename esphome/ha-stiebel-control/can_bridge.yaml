@@ -8,6 +8,10 @@
 #  firmware are not affected. Needs no MQTT and no "Allow the device to perform Home Assistant
 #  actions" option (events are always allowed).
 #
+#  Way back, read requests only: the API action "elster_read" (Home Assistant action
+#  esphome.<node>_elster_read, fields can_id and index) queues a read request to a bus member,
+#  sent one every 250 ms. The answer arrives in the event above. It cannot write.
+#
 #  Home Assistant stores every event in its database unless excluded; add to configuration.yaml:
 #    recorder:
 #      exclude:
@@ -25,6 +29,15 @@ esphome:
   build_flags:
     - "-DHA_CAN_BRIDGE_true"
 
+api:
+  actions:
+    - action: elster_read
+      variables:
+        can_id: int
+        index: int
+      then:
+        - lambda: canBridgeRequestRead(can_id, index);
+
 interval:
   - interval: 1s
     then:
@@ -38,3 +51,6 @@ interval:
                 event: esphome.elster_can_frames
                 data:
                   frames: !lambda return canBridgeTakeBatch();
+  - interval: 250ms
+    then:
+      - lambda: canBridgeReadStep();

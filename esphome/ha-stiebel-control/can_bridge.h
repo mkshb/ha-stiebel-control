@@ -14,6 +14,12 @@
  * entities of this firmware. Unlike can_debug.h it needs no MQTT and has no on/off command: it
  * runs whenever the package is installed.
  *
+ * Way back (read requests only): the API action "elster_read" (can_id, index) of can_bridge.yaml
+ * queues a read request to a bus member; canBridgeReadStep() sends one every 250 ms with
+ * readSignalRaw(). The answer arrives like every other frame, in the event above. The action can
+ * only read: the ESP builds the frame itself (telegram type 1, read), so it never writes to the
+ * heat pump, also not with read_only: "false". See ADR-0006.
+ *
  * RAM: static, CAN_BRIDGE_QUEUE_SIZE frames x 16 bytes (default 256) plus the JSON of one batch
  * (CAN_BRIDGE_BATCH x 64 bytes, only while it is sent). A full queue (API disconnected) keeps the
  * older frames and drops new ones; the count is logged.
@@ -71,6 +77,67 @@ inline std::string canBridgeTakeBatch() {
     return out;
 }
 
+// Read requests from Home Assistant (API action elster_read), sent one at a time.
+// 128 covers one read of every signal of a model's request table (WPL 09: 107).
+static constexpr size_t CAN_BRIDGE_READ_QUEUE = 128;
+struct CanBridgeRead {
+    const CanMember* member;
+    uint16_t index;
+};
+static CanBridgeRead canBridgeReads[CAN_BRIDGE_READ_QUEUE];
+static size_t canBridgeReadHead = 0;
+static size_t canBridgeReadCount = 0;
+
+// The bus member with this CAN id, nullptr if unknown or this node itself (PC).
+inline const CanMember* canBridgeReadTarget(int32_t canId) {
+    if (canId == static_cast<int32_t>(CanMembers[cm_pc].CanId)) return nullptr;
+    for (const CanMember& cm : CanMembers)
+        if (static_cast<int32_t>(cm.CanId) == canId) return &cm;
+    return nullptr;
+}
+
+// Queues a read request of index from the member with canId. A request already queued is not
+// added again. Returns false (and logs why) when the request is refused.
+inline bool canBridgeRequestRead(int32_t canId, int32_t index) {
+    if (disableCanRequests) {
+        ESP_LOGW("can_bridge", "Read 0x%04x refused: sending is disabled (passive mode)", static_cast<unsigned>(index));
+        return false;
+    }
+    if (index < 0 || index > 0xFFFF) {
+        ESP_LOGW("can_bridge", "Read refused: index %ld out of range", static_cast<long>(index));
+        return false;
+    }
+    const CanMember* cm = canBridgeReadTarget(canId);
+    if (cm == nullptr) {
+        ESP_LOGW("can_bridge", "Read refused: no bus member 0x%03lx", static_cast<unsigned long>(canId));
+        return false;
+    }
+    for (size_t i = 0; i < canBridgeReadCount; i++) {
+        const CanBridgeRead& r = canBridgeReads[(canBridgeReadHead + i) % CAN_BRIDGE_READ_QUEUE];
+        if (r.member == cm && r.index == index) return true;
+    }
+    if (canBridgeReadCount == CAN_BRIDGE_READ_QUEUE) {
+        ESP_LOGW("can_bridge", "Read 0x%04x refused: queue full", static_cast<unsigned>(index));
+        return false;
+    }
+    canBridgeReads[(canBridgeReadHead + canBridgeReadCount) % CAN_BRIDGE_READ_QUEUE] = {cm, static_cast<uint16_t>(index)};
+    canBridgeReadCount++;
+    return true;
+}
+
+// Sends the oldest queued read request (can_bridge.yaml, every 250 ms).
+inline void canBridgeReadStep() {
+    if (canBridgeReadCount == 0) return;
+    if (disableCanRequests) {
+        canBridgeReadCount = 0;
+        return;
+    }
+    const CanBridgeRead r = canBridgeReads[canBridgeReadHead];
+    canBridgeReadHead = (canBridgeReadHead + 1) % CAN_BRIDGE_READ_QUEUE;
+    canBridgeReadCount--;
+    readSignalRaw(r.member, r.index, "can_bridge");
+}
+
 [[maybe_unused]] static const bool canBridgeHooksInstalled = [] {
     canBridgeFrames.attach(canBridgeStorage, CAN_BRIDGE_QUEUE);
     return addCanObservers(canBridgeOnRx, canBridgeOnTx);
@@ -79,5 +146,7 @@ inline std::string canBridgeTakeBatch() {
 #else
 inline bool canBridgeHasFrames() { return false; }
 inline std::string canBridgeTakeBatch() { return "[]"; }
+inline bool canBridgeRequestRead(int32_t, int32_t) { return false; }
+inline void canBridgeReadStep() {}
 #endif  // HA_CAN_BRIDGE_true
 #endif  // CAN_BRIDGE_H

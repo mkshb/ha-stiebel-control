@@ -596,6 +596,13 @@ recorder:
       - esphome.elster_can_frames
 ```
 
+Read requests back to the bus: the package adds the API action `elster_read` with the fields
+`can_id` (bus member, e.g. `1152` = 0x480 MANAGER) and `index` (Elster index). Home Assistant shows
+it as action `esphome.<node>_elster_read`. The firmware queues the request (up to 128, the same
+request only once) and sends one every 250 ms; the answer arrives in the event. The action can
+only read: the firmware builds the frame itself and refuses unknown members, its own id and every
+request in passive mode ([ADR-0006](adr/0006-read-requests-from-home-assistant-over-the-bridge.md)).
+
 The bridge runs whenever the package is installed (no on/off command) and works next to the MQTT
 stream. RAM: a static queue of 256 frames × 16 bytes. While the API is disconnected it keeps the
 oldest 256 frames and drops newer ones; the log shows how many.

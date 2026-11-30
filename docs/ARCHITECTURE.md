@@ -153,7 +153,7 @@ modules and not listed.
 | `can_frame_queue.h` | Ring buffer of raw frames and their JSON form, pure C++ | — |
 | `can_io.h` | Frame decode, read/write requests, read-back after a write, clock/date writes, RX/TX frame observers (`addCanObservers()`) | signal_route, mqtt_publish |
 | `can_debug.h` | Raw CAN frame stream over MQTT (`<root>/can_debug/…`) | can_io, can_frame_queue, mqtt_publish |
-| `can_bridge.h` | Raw CAN frames as Home Assistant events over the native API (`can_bridge.yaml`) | can_io, can_frame_queue |
+| `can_bridge.h` | Raw CAN frames as Home Assistant events over the native API, read requests from Home Assistant (`can_bridge.yaml`) | can_io, can_frame_queue |
 | `paced_writes.h` | Paced write queue for SG Ready and the time programs | can_io |
 | `discovery.h` | HA device blocks, default entity IDs, discovery of raw signals and calculated sensors | signal_route, mqtt_publish |
 | `bus_scan.h` | Bus scan of one CAN member | can_io, mqtt_publish |

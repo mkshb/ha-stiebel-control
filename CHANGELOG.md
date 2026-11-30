@@ -33,6 +33,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   entities are not affected. Add `esphome.elster_can_frames` to `recorder: exclude: event_types:`
   in Home Assistant, otherwise every event is stored. See docs/CONFIGURATION.md "Home Assistant
   event bridge" and ADR-0005.
+- Read requests from Home Assistant over the event bridge: the API action `elster_read` (`can_id`,
+  `index`) of `can_bridge.yaml` queues a read request to a bus member, sent one every 250 ms; the
+  answer arrives in the event. It can only read, never write. See ADR-0006.
 - Frame observers in `can_io.h`: raw frames before any filter of `processAndUpdate()` and after
   every `send_data()`. The raw frame outputs (`can_debug.h`, `can_bridge.h`) register with
   `addCanObservers()`; their queue and JSON form are shared (`can_frame_queue.h`). Compiled in only
