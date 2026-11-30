@@ -73,6 +73,7 @@ esphome:
     # Firmware modules (#109), in include order; each header includes what it needs,
     # ha-stiebel-control.h includes all of them. Listed so ESPHome copies them.
     - wpl9_observed_counters.h
+    - wpm_status_word.h
     - signal_route.h
     - mqtt_publish.h
     - can_io.h

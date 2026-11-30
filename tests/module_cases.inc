@@ -225,6 +225,7 @@ static void mmResetEnergy() {
     }
     lastVerdichterValue = NAN;
     lastPumpenstatus = -1;
+    wpmStatusWord = {};
 }
 
 TEST_CASE("storeCOPEnergyValue: only numbers are stored", "[calc][energy]") {
@@ -672,6 +673,152 @@ TEST_CASE("operating state from the counters follows the last 5 minute window on
     step(t0 + 300000, 100, 550);    // window 1 ends
     step(t0 + 330000, 200, 550);    // window 2: 100 Wh heating, no hot water
     CHECK(mmPayload(st) == "Heizen");
+    mmResetEnergy();
+    fake_millis() = 0;
+}
+
+// ============================================================================
+// wpm_status_word.h: MANAGER status word 0x4e6a to the display (WPL9 capture 29./30.11.2026)
+// ============================================================================
+
+// Frame exactly as recorded: MANAGER 0x480 writes [0x20 0x00 0xFA 0x4E 0x6A hi lo] to 0x100
+static std::vector<uint8_t> statusWordFrame(uint16_t raw) {
+    return {0x20, 0x00, 0xFA, 0x4E, 0x6A, static_cast<uint8_t>(raw >> 8), static_cast<uint8_t>(raw & 0xFF)};
+}
+
+TEST_CASE("status word 0x4e6a: bits of the recorded values", "[calc][statusword]") {
+    using namespace WpmStatusWord;
+    // Every value seen in the capture, with the state HA showed at the same time
+    CHECK(mode(0x0000) == Mode::Off);  // idle
+    CHECK_FALSE(defrost(0x0000));
+    CHECK(mode(0x0020) == Mode::Heating);  // heating
+    CHECK_FALSE(defrost(0x0020));
+    CHECK(mode(0x0028) == Mode::Heating);  // heating, defrost running (all ten defrosts)
+    CHECK(defrost(0x0028));
+    CHECK(mode(0x0240) == Mode::Dhw);  // DHW charge
+    CHECK_FALSE(defrost(0x0240));
+    CHECK(mode(0x0040) == Mode::Dhw);      // first frame of the DHW charge
+    CHECK(mode(0x0200) == Mode::Off);      // DHW charge starting, compressor not running yet
+    CHECK(mode(0x0220) == Mode::Heating);  // once at the end of the DHW charge
+    // Neighbouring bits carry no meaning here
+    CHECK(mode(0x0010) == Mode::Off);
+    CHECK(mode(0x0080) == Mode::Off);
+    CHECK_FALSE(defrost(0x0004));
+    CHECK_FALSE(defrost(0x0010));
+    CHECK(defrost(0x0008));            // the defrost bit alone
+    CHECK(mode(0x0060) == Mode::Dhw);  // DHW bit wins over the heating bit
+    CHECK(std::string(modeName(Mode::Off)) == "Aus");
+    CHECK(std::string(modeName(Mode::Heating)) == "Heizen");
+    CHECK(std::string(modeName(Mode::Dhw)) == "Warmwasser");
+}
+
+TEST_CASE("status word 0x4e6a: only the MANAGER frame with this index counts", "[calc][statusword]") {
+    using namespace WpmStatusWord;
+    uint16_t raw = 0xFFFF;
+    auto f = statusWordFrame(0x0028);
+    CHECK(parse(0x480, f.data(), f.size(), raw));
+    CHECK(raw == 0x0028);
+    auto answer = f;
+    answer[0] = 0x22;  // the same value as an answer (type 2)
+    CHECK(parse(0x480, answer.data(), answer.size(), raw));
+    raw = 0xFFFF;
+    CHECK_FALSE(parse(0x180, f.data(), f.size(), raw));  // other sender (KESSEL)
+    CHECK_FALSE(parse(0x680, f.data(), f.size(), raw));  // our own frame
+    auto request = f;
+    request[0] = 0x21;  // read request (type 1) carries no value
+    CHECK_FALSE(parse(0x480, request.data(), request.size(), raw));
+    auto other = f;
+    other[4] = 0x6B;  // index 0x4e6b
+    CHECK_FALSE(parse(0x480, other.data(), other.size(), raw));
+    auto other2 = f;
+    other2[3] = 0x4F;  // index 0x4f6a
+    CHECK_FALSE(parse(0x480, other2.data(), other2.size(), raw));
+    auto shortLayout = f;
+    shortLayout[2] = 0x6A;  // no 0xFA switch byte
+    CHECK_FALSE(parse(0x480, shortLayout.data(), shortLayout.size(), raw));
+    CHECK_FALSE(parse(0x480, f.data(), 6, raw));  // frame too short
+    auto na = statusWordFrame(0x8000);            // "not available"
+    CHECK_FALSE(parse(0x480, na.data(), na.size(), raw));
+    CHECK(raw == 0xFFFF);  // untouched by every rejected frame
+}
+
+TEST_CASE("status word 0x4e6a: used only on the WPL9, the model it was recorded on", "[calc][statusword]") {
+    CHECK(kProfileWpl9.wpmStatusWord);
+    CHECK_FALSE(kProfileGeneric.wpmStatusWord);
+    CHECK_FALSE(kProfileWpl13e.wpmStatusWord);
+    CHECK_FALSE(kProfileWpl17.wpmStatusWord);
+    CHECK_FALSE(kProfileWpl18e.wpmStatusWord);
+    CHECK_FALSE(kProfileTtl33.wpmStatusWord);
+    CHECK_FALSE(kProfileWpla7.wpmStatusWord);
+}
+
+TEST_CASE("status word 0x4e6a: fresh for 150 s, also across the millis() wrap", "[calc][statusword]") {
+    WpmStatusWord::Tracker t;
+    CHECK_FALSE(t.fresh(0));  // nothing received yet
+    t.update(0x0020, 1000);
+    CHECK(t.fresh(1000));
+    CHECK(t.fresh(1000 + 149999));
+    CHECK_FALSE(t.fresh(1000 + 150000));  // 60 s period, longest gap seen 120 s
+    t.update(0x0020, 0xFFFFFF00u);        // shortly before the wrap
+    CHECK(t.fresh(0x00000100u));
+    CHECK_FALSE(t.fresh(0xFFFFFF00u + 150000u));
+}
+
+TEST_CASE("status word 0x4e6a: operating state and defrost from the MANAGER frame", "[calc][energy][statusword]") {
+    mmResetEnergy();
+    resetStateCache();
+    mqtt_client_instance().clear();
+    const std::string st = kRoot + "/calculated/betriebsstatus/state";
+    const std::string df = kRoot + "/calculated/abtauung_laeuft/state";
+    const unsigned long t0 = 2200000000UL;
+    fake_millis() = t0;
+    if (!kModel.wpmStatusWord) {  // other models: the frame goes its old way, no state from it
+        processAndUpdate(0x480, statusWordFrame(0x0028));
+        CHECK(mmCount(st) == 0);
+        CHECK(mmCount(df) == 0);
+        mmResetEnergy();
+        fake_millis() = 0;
+        return;
+    }
+    processAndUpdate(0x480, statusWordFrame(0x0028));  // 22:51:29 defrost while heating
+    CHECK(mmPayload(st) == "Heizen");
+    CHECK(mmPayload(df) == "on");
+    processAndUpdate(0x480, statusWordFrame(0x0020));  // 22:54:35 defrost over
+    CHECK(mmPayload(df) == "off");
+    processAndUpdate(0x480, statusWordFrame(0x0240));  // 06:58 DHW charge
+    CHECK(mmPayload(st) == "Warmwasser");
+    processAndUpdate(0x480, statusWordFrame(0x0000));  // 07:25 idle
+    CHECK(mmPayload(st) == "Aus");
+    processAndUpdate(0x180, statusWordFrame(0x0240));  // another sender changes nothing
+    CHECK(mmPayload(st) == "Aus");
+
+    // While the word is fresh, the VERDICHTER defrost bit and the counter estimate are not used
+    const ElsterIndex* vd = GetElsterIndex("VERDICHTER");
+    REQUIRE(vd != nullptr);
+    processAndUpdate(0x480, statusWordFrame(0x0028));   // defrost
+    updateSensor(CanMembers[cm_heizmodul], vd, "2.4");  // VERDICHTER without bit 0x100
+    CHECK(mmPayload(df) == "on");
+    auto step = [](unsigned long t, float heizWh, float wwWh) {
+        fake_millis() = t;
+        copEnergyValues["EL_AUFNAHMELEISTUNG_HEIZ_TAG_WH"] = heizWh;
+        copEnergyValues["EL_AUFNAHMELEISTUNG_WW_TAG_WH"] = wwWh;
+        publishCombinedEnergySensors();
+    };
+    processAndUpdate(0x480, statusWordFrame(0x0240));  // DHW by the word
+    step(t0, 100, 50);                                 // counter window starts
+    step(t0 + 30000, 200, 50);                         // the counters say heating
+    CHECK(mmPayload(st) == "Warmwasser");              // the word decides
+    step(t0 + 60000, 300, 50);
+    CHECK(mmPayload(st) == "Warmwasser");
+
+    // Word missing for 150 s: back to the old sources
+    lastVerdichterValue = 2.4f;
+    step(t0 + 150000, 400, 50);  // counters: heating
+    CHECK(mmPayload(st) == "Heizen");
+    updateSensor(CanMembers[cm_heizmodul], vd, "28.0");  // VERDICHTER defrost bit (raw 280)
+    CHECK(mmPayload(df) == "on");
+    updateSensor(CanMembers[cm_heizmodul], vd, "2.4");
+    CHECK(mmPayload(df) == "off");
     mmResetEnergy();
     fake_millis() = 0;
 }

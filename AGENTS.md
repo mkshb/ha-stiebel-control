@@ -192,6 +192,7 @@ above it. The shared configuration is only the build flags, `config.h` (`HA_TOPI
 | Module | Owns |
 |---|---|
 | `wpl9_observed_counters.h` | Pure split-counter pairing and register constants |
+| `wpm_status_word.h` | MANAGER status word 0x4e6a (mode and defrost bits, freshness), pure C++ |
 | `signal_route.h` | `SignalRoute`/`resolveSignalRoute()`, `isWpmw2Model()`, `elsterNameHash()`, `signalKey()` (pure C++) |
 | `mqtt_publish.h` | `mqttPublish()`, failure counter, publish-on-change state cache, `publishMqttState()` |
 | `can_io.h` | frame decode (`processCanMessage()`), `readSignal()`/`writeSignal()`, read-back queue, `disableCanRequests`, frame observers `canRxObserver`/`canTxObserver`, clock/date writes |
@@ -201,7 +202,7 @@ above it. The shared configuration is only the build flags, `config.h` (`HA_TOPI
 | `bus_scan.h` | bus scan (`startScan()`, `scanStep()`, `handleScanFrame()`) |
 | `request_manager.h` | polling of `signalRequests[]` (`processSignalRequests()`), back-off |
 | `calculated.h` | `calculatedSensors[]`/`CalcIdx`, date/time, Delta T, compressor, summer mode, diagnostics, `processCalculatedSensors()` |
-| `energy.h` | COP and the combined energy values |
+| `energy.h` | COP, the combined energy values, operating state (status word 0x4e6a on WPL9) |
 | `writables.h` | `writableNumbers[]`/`writableSelects[]`, `writableNumberApplies()`, number/select/climate discovery, device limits (`numberLimitsStep()`, `handleLimitAnswer()`, `clampToNumberLimits()`) |
 | `sg_ready_io.h` | ESPHome adapter of `SgReadyController` (NVS, paced writes, MQTT), SG Ready commands |
 | `time_programs.h` | WPMW II time programs in HA (one text per day) |

@@ -14,11 +14,32 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "calculated.h"
 #include "wpl9_observed_counters.h"
+#include "wpm_status_word.h"
 
 // COP discovery configs sent (reset by a discovery republish)
 static bool copDiscoveryPublished = false;
+
+// Last MANAGER status word 0x4e6a (kModel.wpmStatusWord). While it is fresh it decides the
+// operating state and "defrost running"; when it stops, both fall back to their old sources.
+static WpmStatusWord::Tracker wpmStatusWord;
+
+// Called for every received frame. True when the frame was the status word.
+inline bool handleWpmStatusWordFrame(uint32_t canId, const std::vector<uint8_t>& msg) {
+    if (!kModel.wpmStatusWord) return false;
+    uint16_t raw;
+    if (!WpmStatusWord::parse(canId, msg.data(), msg.size(), raw)) return false;
+    wpmStatusWord.update(raw, millis());
+    publishCalculatedSensorDiscovery(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT], false);
+    publishCalculatedState(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT].stateTopic,
+                           WpmStatusWord::defrost(raw) ? "on" : "off");
+    publishCalculatedSensorDiscovery(calculatedSensors[CALC_IDX_BETRIEBSSTATUS], false);
+    publishCalculatedState(HA_TOPIC_ROOT "/calculated/betriebsstatus/state",
+                           WpmStatusWord::modeName(WpmStatusWord::mode(raw)));
+    return true;
+}
 
 // Diagnostics removed for simplification
 
@@ -585,7 +606,10 @@ void publishCombinedEnergySensors() {
         if (nowMs - lastStatusMs >= 30000UL) {
             const char* ns;
             float sum = accHeizWh + accWwWh;
-            if (!running) {
+            if (wpmStatusWord.fresh(nowMs)) {
+                // The controller's own word (wpm_status_word.h), no estimate needed
+                ns = WpmStatusWord::modeName(WpmStatusWord::mode(wpmStatusWord.raw));
+            } else if (!running) {
                 ns = "Aus";
             } else if (copEnergyValues.find("KUEHLZUSTAND") != copEnergyValues.end() &&
                        copEnergyValues["KUEHLZUSTAND"] > 0.5f) {

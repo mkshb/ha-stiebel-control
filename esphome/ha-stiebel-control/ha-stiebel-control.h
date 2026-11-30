@@ -393,8 +393,9 @@ void updateSensor(const CanMember &cm, const ElsterIndex *ei, const std::string 
 #if defined(HA_WPL9_IWS_SCALING)
                 // WPL9 status word (bus capture of three defrosts, 2026-11-29): raw 8 at
                 // standstill, 24 while heating, 264/280 while defrosting -> bit 0x100 = defrost.
-                // ABTAUUNGAKTIV stays off on this model.
-                {
+                // ABTAUUNGAKTIV stays off on this model. Only the fallback while the
+                // MANAGER status word 0x4e6a is missing (it reports a defrost at once).
+                if (!wpmStatusWord.fresh(millis())) {
                     const long raw = static_cast<long>(floatValue * 10.0f + (floatValue >= 0 ? 0.5f : -0.5f));
                     publishCalculatedSensorDiscovery(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT], false);
                     publishCalculatedState(calculatedSensors[CALC_IDX_ABTAUUNG_LAEUFT].stateTopic,
@@ -451,6 +452,8 @@ void processAndUpdate(uint32_t can_id, const std::vector<uint8_t> &msg)
     notifyCanRx(can_id, msg);
     // processCanMessage() leaves the member unset for short frames
     if (msg.size() < 7) return;
+    // MANAGER status word to the display: an index the signal table does not know (energy.h)
+    if (handleWpmStatusWordFrame(can_id, msg)) return;
     // Elster telegram type = low nibble of byte 0 (0 write, 1 read request, 2 response).
     // A read request carries no value: decoding it attributed a fake 0 to the
     // requesting node (e.g. the WPMW II polling the IWS -> "MANAGER VERDICHTER 0.0").

@@ -57,6 +57,7 @@ No extra active FET requests or register renaming is added.
 | Electrical/heat energy counters | HEIZMODUL (0x500) | Fresh valid counter responses, including zero; meter accuracy is not independently calibrated |
 | Raw compressor signal | HEIZMODUL (0x500) | Fresh numeric feedback; physical unit and all operating states remain unverified |
 | Defrost active | HEIZMODUL (0x500) | Unresolved: ten fresh `?` responses and HA `unknown`; this is not an inactive-state confirmation |
+| Operating state and defrost running | MANAGER (0x480) status word `0x4e6a` to the display 0x100, passive | Bus capture 29./30.11.2026 (14.5 h): `0x0020` heating, `0x0028` heating with defrost (ten of ten defrosts), `0x0240` hot water, `0x0200` while a hot-water charge starts; other bits unknown. Fallback after 150 s without the word: VERDICHTER bit `0x100` and the counter estimate |
 | Date/time, operating selector, EVU lock and summer mode | MANAGER (0x480) | Read feedback; command effects and every state transition are not claimed |
 | FET room values and buffer bottom | 0x401 / KESSEL (0x180) | Fresh passive feedback; buffer bottom is not an extra polling-table entry |
 

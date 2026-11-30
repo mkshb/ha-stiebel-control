@@ -29,6 +29,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Changed
 
+- WPL9: "Betriebsstatus" and "Abtauung läuft" now come from the status word the WPM manager
+  sends to its display every 60 s and on every change (MANAGER `0x4e6a`, read passively, no extra
+  polling). Hot water shows at once instead of 2–3 minutes later and no longer flips to "Heizen"
+  for a moment at the start of a charge; a defrost shows without the up to 30 s polling delay.
+  Bits used, from a bus capture compared with the states in Home Assistant: `0x0020` heating,
+  `0x0040` hot water, `0x0008` defrost. When the word stops for 150 s, both sensors fall back to
+  their previous sources. Entities, topics and values are unchanged.
 - MQTT keepalive 15 s → 60 s. With 15 s the ESP dropped its MQTT connection about twice a day for
   10–15 s (`mqtt_client: No PING_RESP, disconnected`) after a short receive stall on WiFi, while the
   broker and other clients on the same access point stayed connected. A real outage of the ESP now

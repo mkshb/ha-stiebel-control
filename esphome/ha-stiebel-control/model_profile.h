@@ -88,13 +88,15 @@ struct ModelProfile {
 
     bool wpmProgramLabels = false; // WPL9 controller mode vocabulary
     bool wpmDisplayCounters = false; // WPM counter family at 0x514
+    bool wpmStatusWord = false;      // operating state and defrost from the MANAGER status word
+                                     // 0x4e6a sent to the display (WPL9 bus capture 2026-11-30)
 
     constexpr bool heatingCurveWritable() const { return canBRoutes || wpmw2WritesVerified; }
 };
 
 //                                       wpmw2  verified single canB   canBDhw perMember ignoreIws dhwActualCanb kesselVd kesselDefrost
 inline constexpr ModelProfile kProfileGeneric{false, false,   false, false, false,  false,    false,    false,        false,   false};
-inline constexpr ModelProfile kProfileWpl9   {false, false,   false, false, true,   false,    false,    false,        false,   false, true, true};
+inline constexpr ModelProfile kProfileWpl9   {false, false,   false, false, true,   false,    false,    false,        false,   false, true, true, true};
 inline constexpr ModelProfile kProfileWpl13e {true,  true,    false, false, false,  false,    true,     false,        false,   false};
 inline constexpr ModelProfile kProfileWpl17  {false, false,   true,  true,  false,  true,     false,    false,        false,   false};
 // WPL18E polls the wpl13e table; WPMW II writes are not checked on its display yet
