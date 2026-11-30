@@ -4208,6 +4208,12 @@ const ElsterIndex ElsterTable[] =
 #else
   { "HEIZEN_EFFIZIENZ_JAHR"                       , 0x501e, et_cent_val     , false, false },
 #endif
+#if defined(HA_WPL9_IWS_SCALING)
+  // WPL9 (bus capture 2026-11-30): the WPM writes its DHW efficiency to the display
+  // next to the heating one (0x5021 hourly, 0x5022 daily; raw 236 / 290).
+  { "WARMWASSER_EFFIZIENZ_TAG"                    , 0x5021, et_cent_val     , false, true  }, // WPL9: metadata below
+  { "WARMWASSER_EFFIZIENZ_JAHR"                   , 0x5022, et_cent_val     , false, true  }, // WPL9: metadata below
+#endif
   { "LEISTUNG_KUEHLEN"                            , 0x7a40, et_dec_val      , false, false },
   { "EVU_SPERRE"                                  , 0xabe1, 0               , false, false },
   { "ENTLEERUNG_HYD_2"                            , 0xabe7, 0               , false, false },
@@ -4507,6 +4513,8 @@ const ElsterMeta ElsterMetaTable[] =
   { 0x06b4, "STROM_MOTOR", "Verdichter Motorstrom", "sensor", "current", "A", "measurement", "mdi:current-ac", NULL, NULL },
   { 0x501d, "HEIZEN_EFFIZIENZ_TAG", "Effizienz Heizen Tag (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
   { 0x501e, "HEIZEN_EFFIZIENZ_JAHR", "Effizienz Heizen Jahr (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
+  { 0x5021, "WARMWASSER_EFFIZIENZ_TAG", "Effizienz Warmwasser Tag (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
+  { 0x5022, "WARMWASSER_EFFIZIENZ_JAHR", "Effizienz Warmwasser Jahr (WPM)", "sensor", "", "", "measurement", "mdi:leaf", NULL, NULL },
   { 0x0666, "WAERMEBEDARF", "Auslegung Wärmebedarf", "sensor", "power", "kW", "measurement", "mdi:home-thermometer", NULL, NULL },
   { 0x4f25, "WARMWASSERHYSTERESE", "Warmwasser Hysterese", "sensor", "", "K", "measurement", "mdi:arrow-expand-vertical", NULL, NULL },
 #endif

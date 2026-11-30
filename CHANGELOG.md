@@ -23,6 +23,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   `"false"`). When built in, off by default and after a restart. Works with TWAI and MCP2515; RAM is
   allocated only while on, size via substitution `can_debug_queue_size` (default 256 frames). See
   docs/CONFIGURATION.md "CAN frame stream".
+- WPL9: the WPM's own hot water efficiency, "Effizienz Warmwasser Tag (WPM)" (`0x5021`) and
+  "Effizienz Warmwasser Jahr (WPM)" (`0x5022`) on the MANAGER, next to the heating efficiency
+  `0x501d`/`0x501e`. Found in a bus capture where the WPM writes both to its display.
 - Frame observers `canRxObserver`/`canTxObserver` in `can_io.h`: raw frames before any filter of
   `processAndUpdate()` and after every `send_data()`. Used by `can_debug.h`; compiled in only with
   `can_debug: "true"`, otherwise empty inline hooks.

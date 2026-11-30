@@ -101,6 +101,9 @@ extern const SignalRequest signalRequests[] = {
     // The WPM's own heating efficiency (scan: day 3.50, year 3.48).
     {"HEIZEN_EFFIZIENZ_TAG",       FREQ_10MIN, cm_manager},  // 0x501d
     {"HEIZEN_EFFIZIENZ_JAHR",      FREQ_60MIN, cm_manager},  // 0x501e
+    // Same for DHW (capture 2026-11-30: day 2.36, year 2.90).
+    {"WARMWASSER_EFFIZIENZ_TAG",   FREQ_10MIN, cm_manager},  // 0x5021
+    {"WARMWASSER_EFFIZIENZ_JAHR",  FREQ_60MIN, cm_manager},  // 0x5022
     // Restore the previously used MANAGER return-temperature source.
     // KESSEL returned fresh -255; valid MANAGER feedback was confirmed live.
     {"RUECKLAUFISTTEMP",           FREQ_30S,   cm_manager},
