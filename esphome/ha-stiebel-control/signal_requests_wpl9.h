@@ -4,7 +4,8 @@
  * Based on the existing WPL10AC polling set and local WPL9 adjustments.
  * CAN B / WPM3 display connection, 50 kbps, normal PC sender 0x680.
  * FET temperature/humidity (0x4ec7/0x4ec8, member 0x401) are received passively.
- * Live audit on 2026-10-29: 44/45 periodic reads valid; ABTAUUNGAKTIV unresolved.
+ * Live audit on 2026-10-29: 44/45 periodic reads valid; ABTAUUNGAKTIV (the 45th) is no longer
+ * polled, see below.
  * See docs/WPL9.md for per-signal evidence and remaining limitations.
  *
  * See signal_requests_base.h for the base macro definition.
@@ -68,8 +69,10 @@ extern const SignalRequest signalRequests[] = {
     // Not validated on WPL9: HEIZMODUL returned fresh -255 in repeated audits.
     // Keep this candidate for future source/register investigation.
     // {"VERDAMPFERTEMP",          FREQ_30S,   cm_heizmodul},
-    // Unresolved on WPL9: fresh '?' responses, HA unknown; not proof of inactive.
-    {"ABTAUUNGAKTIV",              FREQ_1MIN,  cm_heizmodul},
+    // ABTAUUNGAKTIV (0x0061) is not polled: bus capture 2026-11-29/30 (810 reads, 15 defrosts)
+    // answers 0x0200 whenever the compressor runs (heating, DHW and all defrosts) and 0x0000 at
+    // standstill, never 0x0001. It does not show a defrost; "Abtauung läuft" comes from the
+    // MANAGER status word 0x4e6a, "compressor active" from VERDICHTER.
 
     // MANAGER/WW_ECO is also not validated on WPL9 (fresh -255).
     // Its template-triggered read is disabled for this model in common.yaml.

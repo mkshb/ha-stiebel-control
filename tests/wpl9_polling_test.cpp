@@ -22,6 +22,8 @@ int main() {
             assert(r.member == cm_heizmodul_wpl); ++parts;
         }
         assert(strcmp(r.signalName, "LZ_VERD_1_HEIZBETRIEB") != 0);
+        // 0x0200 = compressor running, also during defrosts (bus capture 2026-11-29/30)
+        assert(strcmp(r.signalName, "ABTAUUNGAKTIV") != 0);
     }
     assert(electrical == 8 && heat == 12 && runtime == 4 && parts == 1);
 }

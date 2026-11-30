@@ -57,6 +57,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Removed
 
+- WPL9: `ABTAUUNGAKTIV` (HEIZMODUL 0x0061) is no longer polled. On the WPL 09 it answers 0x0200
+  whenever the compressor runs, also during every defrost, and 0x0000 at standstill (bus capture of
+  15 defrosts); the entity only ever showed off. Use "Abtauung läuft" for defrosts and "Verdichter
+  aktiv" for the compressor. Delete the orphaned entity `binary_sensor.<root>_heizmodul_abtauungaktiv`
+  (or clear its retained discovery topic).
+
 - The old Rust/Cargo reference material in `archive/` is deleted, so its outdated dependencies no
   longer raise security alerts. It was not part of the ESPHome firmware or the Home Assistant
   configuration; nothing changes for users. The last version is in tag `v2.8.0`.

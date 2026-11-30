@@ -21,8 +21,8 @@ Bereitschaft/Warmwasser remain MQTT command aliases for the migration release.
 
 The owner built and installed this profile with ESPHome 2026.10.1. Live MQTT
 observations and Home Assistant checks on 2026-10-29 confirmed fresh valid feedback
-for 44 of 45 periodic requests and three passive sources. ABTAUUNGAKTIV remains
-unresolved (fresh `?`, HA `unknown`); optional HEIZMODUL outside temperature had
+for 44 of 45 periodic requests and three passive sources. The 45th, ABTAUUNGAKTIV,
+is no longer polled (see below); optional HEIZMODUL outside temperature had
 no new message in this window.
 [WPL9_VALIDATION.csv](WPL9_VALIDATION.csv) lists the requests, sources, observed
 values and fresh-message counts from 19:54-20:05 UTC (20:54-21:05 CET). Read-path
@@ -134,10 +134,12 @@ a fallback member dropped by the current decoder path. No cooling-active entity
 or cooling request is added. delta_t_running intentionally pauses when the
 compressor is off. Stored SG Ready settings are not proof of successful control.
 
-ABTAUUNGAKTIV (0x0061, HEIZMODUL) stays visible as an unresolved polling candidate.
-The shared boolean decoder accepts 0x0000, 0x0001 and 0x0100; another raw value
-produces `?`. Capture and compare raw feedback with an actual WPM defrost state
-before changing its source or mapping. Do not convert unknown responses to off.
+ABTAUUNGAKTIV (0x0061, HEIZMODUL) is not polled on the WPL 09. A bus capture of
+2026-11-29/30 (810 reads, 15 defrosts from the MANAGER status word 0x4e6a) answers
+0x0200 whenever the compressor runs, in heating, DHW and during every defrost, and
+0x0000 at standstill; never 0x0001. The boolean decoder turns 0x0200 into `?`, so the
+entity only ever showed off. Defrost: "Abtauung läuft" (status word 0x4e6a);
+compressor running: "Verdichter aktiv".
 
 ## Validation and remaining checks
 
